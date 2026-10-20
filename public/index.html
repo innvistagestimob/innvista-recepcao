@@ -495,7 +495,7 @@ const sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON, {
 // Mesmo carimbo do sync_stays.py, pelo mesmo motivo: responder sem
 // adivinhação a "é o painel novo que está no ar?". Aparece no diário de
 // bordo da tela de login e no console. Suba a versão sempre que mexer.
-const VERSAO_PAINEL = 'v2.6 (período, limpezas passado e futuro, anotações)';
+const VERSAO_PAINEL = 'v2.7 (leitura paginada, tarefas por lote)';
 console.log('[painel] ' + VERSAO_PAINEL);
 
 const hojeISO = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
@@ -723,6 +723,70 @@ async function abrirApp(sessao) {
 
 /* ---------------- leitura ---------------- */
 
+/**
+ * Lê TODAS as linhas de uma consulta, página por página.
+ *
+ * Por que existe: o PostgREST (a API do Supabase) devolve no máximo 1.000
+ * linhas por pedido (o "Max Rows" do projeto), MESMO que a consulta não
+ * tenha limite — e mesmo que o código peça .limit(3000). Passou disso, ele
+ * corta o final da lista e não avisa: nenhum erro, só dado faltando.
+ *
+ * Em v_limpezas isso aparecia assim: a view ordena por dia, então o corte
+ * leva primeiro os dias mais distantes. Com o histórico crescendo, o corte
+ * chegou ao dia 22 e a agenda da Studio Clean (a última empresa na ordem
+ * alfabética dentro do dia) perdeu as limpezas desse dia, enquanto as do
+ * dia 21 continuavam aparecendo.
+ *
+ * Como funciona: o primeiro pedido já traz o total (count exact, no mesmo
+ * cabeçalho — não custa uma chamada a mais) e o laço busca as páginas que
+ * faltam. Não depende do valor do Max Rows: se alguém mudar a configuração
+ * do projeto, continua certo.
+ *
+ * `montar` precisa devolver a consulta já com .select(..., {count:'exact'})
+ * e uma ordenação ESTÁVEL (termine por uma coluna única, como o id) — sem
+ * isso, uma linha pode aparecer em duas páginas e outra em nenhuma.
+ */
+async function lerTudo(montar, pagina = 1000) {
+  const todas = [];
+  let total = null;
+  for (let de = 0, voltas = 0; voltas < 60; voltas++) {
+    const r = await montar().range(de, de + pagina - 1);
+    if (r.error) return { data: null, error: r.error };
+    const lote = r.data || [];
+    if (total === null && typeof r.count === 'number') total = r.count;
+    todas.push(...lote);
+    de += lote.length;
+    if (!lote.length) break;                               // acabou
+    if (total !== null && todas.length >= total) break;    // pegou tudo
+    if (total === null && lote.length < pagina) break;     // sem contagem: melhor esforço
+  }
+  return { data: todas, error: null };
+}
+
+/**
+ * tasks / anotacoes só dos assuntos que estão na tela, em lotes.
+ *
+ * Em lotes porque os ids vão na URL do pedido. Com um ano de reservas à
+ * frente são milhares de ids — uma URL desse tamanho é recusada pelo
+ * servidor (414/400) e o painel inteiro cairia em "não consegui carregar".
+ * Cem por pedido deixa a URL com ~1 KB. Os lotes correm em paralelo.
+ */
+async function porIds(tabela, colunas, ordem, ids, lote = 100) {
+  const pedidos = [];
+  for (let i = 0; i < ids.length; i += lote) {
+    const fatia = ids.slice(i, i + lote);
+    pedidos.push(lerTudo(() => {
+      let c = sb.from(tabela).select(colunas, { count: 'exact' }).in('assunto_id', fatia);
+      ordem.forEach(col => { c = c.order(col); });
+      return c;
+    }));
+  }
+  const rs = await Promise.all(pedidos);
+  const erro = rs.find(r => r.error);
+  if (erro) return { data: null, error: erro.error };
+  return { data: rs.flatMap(r => r.data || []), error: null };
+}
+
 async function carregar() {
   try {
     document.getElementById('estadoSync').textContent = 'atualizando…';
@@ -731,7 +795,10 @@ async function carregar() {
     const [checkins, novas, inhouse, canc, alt, bloqueios, limpezas] = await Promise.all([
       // Sem teto: a sincronização baixa um ano à frente, e a aba de futuras
       // mostra tudo o que existe. Quem recorta é o filtro de período.
-      sb.from('v_checkin').select('*').gte('check_in', HOJE).order('check_in').limit(3000),
+      // (.limit(3000) não adiantava: o Max Rows do Supabase corta em 1.000.
+      // lerTudo busca por páginas até completar.)
+      lerTudo(() => sb.from('v_checkin').select('*', { count: 'exact' })
+        .gte('check_in', HOJE).order('check_in').order('id')),
       sb.from('v_novas_reservas').select('*'),
       sb.from('v_in_house').select('*'),
       sb.from('v_cancelamentos').select('*'),
@@ -741,7 +808,10 @@ async function carregar() {
       // e trazia bloqueio de dezembro junto com o de amanhã.
       sb.from('blocks').select('*, listings(nome)')
         .gte('fim', HOJE).lte('inicio', SETE_DIAS).order('fim').limit(200),
-      sb.from('v_limpezas').select('*'),
+      // A agenda das empresas e a aba de limpezas dependem desta lista
+      // inteira. Paginada: ver lerTudo.
+      lerTudo(() => sb.from('v_limpezas').select('*', { count: 'exact' })
+        .order('dia').order('id')),
     ]);
 
     const erro1 = [checkins, novas, inhouse, canc, alt, bloqueios, limpezas].find(r => r.error);
@@ -769,10 +839,12 @@ async function carregar() {
     const semAssunto = { data: [], error: null };
     const [tarefas, notas, runs] = await Promise.all([
       idsRelevantes.length
-        ? sb.from('tasks').select('assunto_tipo,assunto_id,item,feito').in('assunto_id', idsRelevantes)
+        ? porIds('tasks', 'assunto_tipo,assunto_id,item,feito',
+                 ['assunto_tipo', 'assunto_id', 'item'], idsRelevantes)
         : Promise.resolve(semAssunto),
       idsRelevantes.length
-        ? sb.from('anotacoes').select('assunto_tipo,assunto_id,texto,por,em').in('assunto_id', idsRelevantes)
+        ? porIds('anotacoes', 'assunto_tipo,assunto_id,texto,por,em',
+                 ['assunto_tipo', 'assunto_id'], idsRelevantes)
         : Promise.resolve(semAssunto),
       sb.from('sync_runs').select('*').order('inicio', { ascending: false }).limit(1)
     ]);
