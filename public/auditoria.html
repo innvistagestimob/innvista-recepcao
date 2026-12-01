@@ -250,7 +250,7 @@ async function tudo(tabela, ordem, colunas) {
 }
 /* Ocorrências anotadas pela recepção nas limpezas. São lidas direto da tabela
    da recepção (cleanings), nunca copiadas para as tabelas da auditoria. */
-const OPERACIONAL = /^(extens[aã]o|cancelad[ao]|n[aã]o foi necess[aá]rio|realizad[ao].*)\.?$/i;
+const OPERACIONAL = /^(extens[aã]o|cancelad[ao]|n[aã]o foi necess[aá]rio|realizad[ao].*)[.!\s]*$/i;
 async function ocorrencias() {
   const { data, error } = await sb.from('cleanings').select('id,dia,listing_id,empresa,status,ocorrencia,por').not('ocorrencia', 'is', null).neq('ocorrencia', '').order('dia', { ascending: false }).limit(1000);
   if (error) throw new Error('cleanings: ' + error.message);
