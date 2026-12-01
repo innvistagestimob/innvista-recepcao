@@ -19,21 +19,21 @@ def por_chave(linhas):
 
 
 class Comparar(unittest.TestCase):
-    def test_quantidade_por_hospede(self):
-        self.assertEqual(esperado_de(PAD[0], 4), 4)
-        self.assertEqual(esperado_de(PAD[0], None), 1)
-        self.assertEqual(esperado_de(PAD[2], 4), 2)
+    def test_esperado(self):
+        self.assertEqual(esperado_de(PAD[0], 4, 2), 4)      # por hóspede segue a capacidade
+        self.assertEqual(esperado_de(PAD[0], None, 2), 1)
+        self.assertEqual(esperado_de(PAD[2], 4, 1), 1)      # fixo: vale o que está na Stays
+        self.assertEqual(esperado_de(None, 4, 3), 3)
 
-    def test_ok_abaixo_faltando(self):
+    def test_so_o_que_o_apartamento_tem(self):
         r = por_chave(comparar(PAD, 4, [
             {"_idname": "c1", "_i_qnt": 2, "_idcondName": "b"},
             {"_idname": "p2", "_i_qnt": 1, "_idcondName": "n"},
         ], NOMES, COND))
+        self.assertEqual(sorted(r), ["p:1", "p:2"])         # lixeira não está na lista: sem linha
         self.assertEqual(r["p:1"]["situacao"], "abaixo")
         self.assertEqual(r["p:1"]["esperado"], 4)
-        self.assertEqual(r["p:2"]["situacao"], "ok")       # id equivalente conta
-        self.assertEqual(r["p:3"]["situacao"], "faltando")
-        self.assertEqual(r["p:3"]["na_stays"], 0)
+        self.assertEqual(r["p:2"]["situacao"], "ok")
 
     def test_soma_linhas_do_mesmo_item(self):
         r = por_chave(comparar(PAD, 2, [
@@ -41,8 +41,15 @@ class Comparar(unittest.TestCase):
             {"_idname": "l1", "_i_qnt": 1, "_idcondName": "b", "note": "pia"},
         ], NOMES, COND))
         self.assertEqual(r["p:3"]["na_stays"], 2)
+        self.assertEqual(r["p:3"]["esperado"], 2)
         self.assertEqual(r["p:3"]["situacao"], "ok")
         self.assertEqual(r["p:3"]["notas"], "de chão | pia")
+
+    def test_equivalente_guarda_o_nome_da_stays(self):
+        r = por_chave(comparar(PAD, 1, [{"_idname": "p2", "_i_qnt": 1, "_idcondName": "b", "note": "Tramontina"}],
+                               {"p2": "kit de panelas"}, COND))
+        self.assertEqual(r["p:2"]["nome"], "jogo de panelas")
+        self.assertEqual(r["p:2"]["notas"], "kit de panelas | Tramontina")
 
     def test_condicao_ruim_vence(self):
         r = por_chave(comparar(PAD, 1, [
@@ -52,19 +59,19 @@ class Comparar(unittest.TestCase):
         self.assertEqual(r["p:1"]["situacao"], "condição")
         self.assertEqual(r["s:x9"]["situacao"], "condição")
 
-    def test_fora_do_padrao(self):
+    def test_item_proprio_do_apartamento(self):
         r = por_chave(comparar(PAD, 2, [{"_idname": "x9", "_i_qnt": 3, "_idcondName": "b"}], NOMES, COND))
-        self.assertEqual(r["s:x9"]["situacao"], "fora do padrão")
+        self.assertEqual(r["s:x9"]["situacao"], "ok")
         self.assertEqual(r["s:x9"]["nome"], "vaso decorativo")
-        self.assertIsNone(r["s:x9"]["esperado"])
+        self.assertEqual(r["s:x9"]["esperado"], 3)
 
-    def test_inventario_vazio_marca_tudo_faltando(self):
-        r = comparar(PAD, 2, [], NOMES, COND)
-        self.assertEqual([l["situacao"] for l in r], ["faltando"] * 3)
+    def test_inventario_vazio_nao_gera_linha(self):
+        self.assertEqual(comparar(PAD, 2, [], NOMES, COND), [])
 
     def test_quantidade_estranha_nao_quebra(self):
         r = por_chave(comparar(PAD, 2, [{"_idname": "c1", "_i_qnt": "abc"}, {"_i_qnt": 1}], NOMES, COND))
-        self.assertEqual(r["p:1"]["situacao"], "faltando")
+        self.assertEqual(r["p:1"]["situacao"], "abaixo")
+        self.assertEqual(r["p:1"]["na_stays"], 0)
 
     def test_nota_sensivel_nao_passa(self):
         self.assertIsNone(nota_segura("senha 12#"))
@@ -100,7 +107,7 @@ class Proximo(unittest.TestCase):
 
     def test_sem_pendencia_continua_sem(self):
         self.assertEqual(proximo(None, "ok", "T1")["pendencia"], "nenhuma")
-        self.assertEqual(proximo({"pendencia": "nenhuma"}, "fora do padrão", "T1")["pendencia"], "nenhuma")
+        self.assertEqual(proximo({"pendencia": "nenhuma"}, "ok", "T1")["pendencia"], "nenhuma")
 
 
 if __name__ == "__main__":

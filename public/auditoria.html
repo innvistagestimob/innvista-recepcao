@@ -175,7 +175,7 @@ if (typeof supabase === 'undefined') {
 const sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON, {
   auth: { detectSessionInUrl: true, persistSession: true, autoRefreshToken: true }
 });
-const VERSAO = 'auditoria v1.2';
+const VERSAO = 'auditoria v1.3';
 console.log('[auditoria] ' + VERSAO);
 
 const $ = id => document.getElementById(id);
@@ -359,7 +359,7 @@ function vApont() {
 const REGRAS = { por_hospede: 'por hóspede', fixo: 'quantidade fixa' };
 function vInv() {
   const n = v => Number(v || 0);
-  const filtro = { abertas: i => n(i.abertas) > 0, aguardando: i => n(i.aguardando_validacao) > 0, nunca: i => n(i.nunca_conferidos) > 0, sem: i => i.sem_cadastro_na_stays };
+  const filtro = { abertas: i => n(i.abertas) > 0, aguardando: i => n(i.aguardando_validacao) > 0, nunca: i => n(i.nunca_conferidos) > 0, marca: i => n(i.marca_a_validar) > 0, sem: i => i.sem_cadastro_na_stays };
   const lista = D.inv.filter(i => !F.inv || filtro[F.inv](i))
     .sort((x, y) => n(y.aguardando_validacao) - n(x.aguardando_validacao) || n(y.abertas) - n(x.abertas) || String(x.nome).localeCompare(String(y.nome)));
   const leitura = D.inv.map(i => i.ultima_leitura).filter(Boolean).sort().pop();
@@ -367,14 +367,14 @@ function vInv() {
   const o = (v, t) => `<option value="${v}"${F.inv === v ? ' selected' : ''}>${t}</option>`;
   $('main').innerHTML = `<h2>Inventário por apartamento</h2>
     <div class="peq">${leitura ? 'Última leitura da Stays: ' + dataBR(leitura) + '. ' : 'A primeira leitura da Stays ainda não rodou. '}A rotina roda toda segunda à 01:00 e nunca fecha pendência sozinha: o que foi corrigido por fora fica como "aguardando validação" até a conferência na ficha do apartamento.</div>
-    <div class="filtros" style="margin-top:12px"><select id="fInv" aria-label="Filtrar">${o('', 'Todos')}${o('abertas', 'Com pendência aberta')}${o('aguardando', 'Aguardando validação')}${o('nunca', 'Com item nunca conferido')}${o('sem', 'Sem inventário na Stays')}</select>
+    <div class="filtros" style="margin-top:12px"><select id="fInv" aria-label="Filtrar">${o('', 'Todos')}${o('abertas', 'Com pendência aberta')}${o('aguardando', 'Aguardando validação')}${o('nunca', 'Com item nunca conferido')}${o('marca', 'Com marca a validar')}${o('sem', 'Sem inventário na Stays')}</select>
       <span class="cont">${lista.length} apartamentos · ${tot('abertas')} pendências abertas · ${tot('aguardando_validacao')} aguardando validação</span></div>
-    <div class="tw"><table><thead><tr><th>Apartamento</th><th>Prédio</th><th class="num">Hóspedes</th><th class="num">Abertas</th><th class="num">Aguardando validação</th><th class="num">Nunca conferidos</th><th class="num">Fora do padrão</th><th>Última conferência</th></tr></thead><tbody>
-    ${lista.map(i => `<tr data-apto="${esc(i.codigo)}" style="cursor:pointer"><td><b>${esc(i.nome)}</b>${i.sem_cadastro_na_stays && i.ultima_leitura ? ' <span class="pl">sem inventário na Stays</span>' : ''}</td><td>${esc(i.predio)}</td><td class="num">${esc(i.capacidade ?? '?')}</td>
-      <td class="num${n(i.abertas) ? ' crit' : ''}">${n(i.abertas)}</td><td class="num${n(i.aguardando_validacao) ? ' warn' : ''}">${n(i.aguardando_validacao)}</td><td class="num">${n(i.nunca_conferidos)}</td><td class="num">${n(i.fora_do_padrao)}</td><td>${dataBR(i.ultima_conferencia) || '—'}</td></tr>`).join('') || '<tr><td colspan="8" class="peq">Nenhum apartamento neste filtro.</td></tr>'}
+    <div class="tw"><table><thead><tr><th>Apartamento</th><th>Prédio</th><th class="num">Hóspedes</th><th class="num">Abertas</th><th class="num">Aguardando validação</th><th class="num">Nunca conferidos</th><th class="num">Itens</th><th class="num">Marca a validar</th><th>Última conferência</th></tr></thead><tbody>
+    ${lista.map(i => `<tr data-apto="${esc(i.codigo)}" style="cursor:pointer"><td><b>${esc(i.nome)}</b>${i.sem_cadastro_na_stays && leitura ? ' <span class="pl">sem inventário na Stays</span>' : ''}</td><td>${esc(i.predio)}</td><td class="num">${esc(i.capacidade ?? '?')}</td>
+      <td class="num${n(i.abertas) ? ' crit' : ''}">${n(i.abertas)}</td><td class="num${n(i.aguardando_validacao) ? ' warn' : ''}">${n(i.aguardando_validacao)}</td><td class="num">${n(i.nunca_conferidos)}</td><td class="num">${n(i.itens)}</td><td class="num">${n(i.marca_a_validar)}</td><td>${dataBR(i.ultima_conferencia) || '—'}</td></tr>`).join('') || '<tr><td colspan="9" class="peq">Nenhum apartamento neste filtro.</td></tr>'}
     </tbody></table></div>
-    <h2>Lista padrão</h2>
-    <div class="peq">Todo apartamento precisa ter estes itens. "Por hóspede" multiplica a quantidade pela capacidade. Mudanças valem a partir da próxima leitura.</div>
+    <h2>Regras por item</h2>
+    <div class="peq">A conferência usa a lista de cada apartamento na Stays. Esta tabela só define os itens "por hóspede", cuja quantidade precisa acompanhar a capacidade (nos demais vale a quantidade cadastrada na Stays), e junta nomes diferentes do mesmo item. Mudanças valem a partir da próxima leitura.</div>
     <div class="tw" style="margin-top:8px"><table><thead><tr><th>Item</th><th>Regra</th><th class="num">Quantidade</th><th>Ativo</th></tr></thead><tbody>
     ${D.padrao.map(p => `<tr><td>${esc(p.nome)}${(p.ids_stays || []).length ? '' : ' <span class="pl">sem vínculo com item da Stays</span>'}</td>
       <td><select data-padrao="${p.id}" data-campo="regra" aria-label="Regra de ${esc(p.nome)}">${Object.keys(REGRAS).map(r => `<option value="${r}"${p.regra === r ? ' selected' : ''}>${REGRAS[r]}</option>`).join('')}</select></td>
@@ -384,23 +384,24 @@ function vInv() {
     <form class="cx" id="formPadrao" style="margin-top:12px"><div class="grade"><label class="campo">Novo item<input name="nome" required maxlength="80"></label>
       <label class="campo">Regra<select name="regra"><option value="fixo">quantidade fixa</option><option value="por_hospede">por hóspede</option></select></label>
       <label class="campo">Quantidade<input type="number" name="quantidade" min="1" value="1" required></label></div>
-      <button class="btn pri" style="margin-top:10px">Adicionar ao padrão</button>
-      <div class="peq" style="margin-top:6px">Depois de adicionar, vincule o item ao nome usado na Stays: na ficha de um apartamento que o tenha, escolha-o em "é item do padrão?".</div></form>`;
+      <button class="btn pri" style="margin-top:10px">Adicionar regra</button>
+      <div class="peq" style="margin-top:6px">Depois de adicionar, vincule o item ao nome usado na Stays: na ficha de um apartamento que o tenha, escolha-o em "é o mesmo que…".</div></form>`;
 }
 function fichaInv(cod, itens) {
   if (!itens.length) return '<h2>Inventário</h2><div class="cx peq">Ainda sem leitura da Stays para este apartamento. A rotina roda toda segunda à 01:00.</div>';
   const marca = i => i.pendencia === 'aberta' ? ' <span class="pl crit">pendência aberta</span>' : i.pendencia === 'aguardando validação' ? ' <span class="pl warn">aguardando validação</span>' : '';
   const ops = D.padrao.filter(p => p.ativo).map(p => `<option value="${p.id}">${esc(p.nome)}</option>`).join('');
-  const linha = i => `<tr><td>${esc(i.nome)}${i.notas ? '<div class="peq">' + esc(i.notas) + '</div>' : ''}${i.padrao_id ? '' : `<div><select data-equiv="${esc(String(i.chave).slice(2))}" aria-label="Vincular ${esc(i.nome)} ao padrão"><option value="">é item do padrão?</option>${ops}</select></div>`}</td>
+  const linha = i => `<tr><td>${esc(i.nome)}${i.notas ? '<div class="peq">' + esc(i.notas) + '</div>' : ''}${i.padrao_id ? '' : `<div><select data-equiv="${esc(String(i.chave).slice(2))}" aria-label="Vincular ${esc(i.nome)} ao padrão"><option value="">é o mesmo que…</option>${ops}</select></div>`}</td>
     <td class="num">${i.esperado ?? '—'}</td><td class="num">${Number(i.na_stays)}</td><td>${esc(i.condicao || '—')}</td>
     <td>${esc(i.situacao)}${marca(i)}${i.conferido_em ? `<div class="peq">conferido em ${dataBR(i.conferido_em)}: ${Number(i.conferido_qtd)} (${i.conferido_ok ? 'ok' : 'não ok'})${i.conferido_ok && i.pendencia === 'aberta' ? ' · falta corrigir na Stays' : ''}</div>` : ''}</td>
-    <td style="white-space:nowrap"><input type="number" min="0" step="1" name="q_${esc(i.chave)}" data-esp="${Number(i.esperado ?? i.na_stays)}" style="width:64px" aria-label="Quantidade encontrada de ${esc(i.nome)}"> <label class="peq"><input type="checkbox"> danificado</label></td></tr>`;
+    <td style="white-space:nowrap"><input type="number" min="0" step="1" name="q_${esc(i.chave)}" data-esp="${Number(i.esperado ?? i.na_stays)}" style="width:64px" aria-label="Quantidade encontrada de ${esc(i.nome)}"> <label class="peq"><input type="checkbox"> danificado</label></td>
+    <td><input type="text" maxlength="200" name="o_${esc(i.chave)}" value="${esc(i.observacao_em ? (i.observacao || '') : (i.notas || ''))}" placeholder="marca, modelo, observação" style="min-width:170px;width:100%" aria-label="Marca ou observação de ${esc(i.nome)}">${i.observacao_em ? `<div class="peq">validado em ${dataBR(i.observacao_em)}</div>` : i.notas ? '<div class="peq warn">veio da Stays · a validar</div>' : ''}</td></tr>`;
   const ab = itens.filter(i => i.pendencia === 'aberta').length, ag = itens.filter(i => i.pendencia === 'aguardando validação').length;
   return `<h2>Inventário <span class="peq">· ${ab} pendências abertas · ${ag} aguardando validação · lido na Stays em ${dataBR(itens[0].lido_em)}</span></h2>
-    <form id="formInv" data-cod="${esc(cod)}"><div class="tw"><table><thead><tr><th>Item</th><th class="num">Esperado</th><th class="num">Na Stays</th><th>Condição</th><th>Situação</th><th>Encontrado no local</th></tr></thead><tbody>
+    <form id="formInv" data-cod="${esc(cod)}"><div class="tw"><table><thead><tr><th>Item</th><th class="num">Esperado</th><th class="num">Na Stays</th><th>Condição</th><th>Situação</th><th>Encontrado no local</th><th>Marca / observação</th></tr></thead><tbody>
     ${itens.map(linha).join('')}</tbody></table></div>
     <div class="filtros" style="margin-top:10px"><button class="btn" type="button" data-preencher>Preencher vazios com o esperado</button><button class="btn pri">Registrar conferência</button>
-    <span class="peq">Só entram as linhas com quantidade preenchida. Um registro de conferência não pode ser editado nem apagado depois.</span></div></form>`;
+    <span class="peq">Só entram as linhas com quantidade preenchida; a marca ou observação da linha é gravada junto e passa a constar como validada. Um registro de conferência não pode ser editado nem apagado depois.</span></div></form>`;
 }
 function vRodadas() {
   $('main').innerHTML = '<h2>Rodadas de auditoria</h2>' + D.rodadas.slice().reverse().map(r => `<div class="cx"><b>${dataBR(r.data)} · ${esc(r.tipo)}</b> <span class="peq">· ${esc(r.responsavel || '')}</span>
@@ -663,7 +664,7 @@ document.addEventListener('submit', async e => {
     const f = new FormData(form), nome = (f.get('nome') || '').trim(), qtd = Number(f.get('quantidade'));
     if (!nome || !Number.isInteger(qtd) || qtd < 1) { avisar('Informe o nome e uma quantidade inteira a partir de 1.'); return; }
     const { error } = await sb.from('aud_inv_padrao').insert({ nome, regra: f.get('regra'), quantidade: qtd, ordem: (D.padrao.reduce((m, p) => Math.max(m, p.ordem || 0), 0)) + 10 });
-    avisar(error ? 'Não foi possível adicionar: ' + (error.code === '23505' ? 'já existe um item com este nome.' : error.message) : 'Item adicionado ao padrão.');
+    avisar(error ? 'Não foi possível adicionar: ' + (error.code === '23505' ? 'já existe um item com este nome.' : error.message) : 'Regra adicionada.');
     if (!error) await carregar();
     return;
   }
@@ -671,9 +672,9 @@ document.addEventListener('submit', async e => {
     const cod = form.dataset.cod, linhas = [];
     for (const inp of form.querySelectorAll('input[type=number]')) {
       if (inp.value === '') continue;
-      const n = Number(inp.value), dan = inp.closest('td').querySelector('input[type=checkbox]').checked;
+      const n = Number(inp.value), dan = inp.closest('td').querySelector('input[type=checkbox]').checked, obs = inp.closest('tr').querySelector('input[type=text]').value.trim();
       if (!Number.isInteger(n) || n < 0) { avisar('Quantidade inválida em uma das linhas.'); inp.focus(); return; }
-      linhas.push({ codigo: cod, chave: inp.name.slice(2), encontrado: n, ok: !dan && n >= Number(inp.dataset.esp), observacao: dan ? 'danificado' : null });
+      linhas.push({ codigo: cod, chave: inp.name.slice(2), encontrado: n, ok: !dan && n >= Number(inp.dataset.esp), danificado: dan, observacao: obs || null });
     }
     if (!linhas.length) { avisar('Preencha a quantidade encontrada de ao menos um item.'); return; }
     const naoOk = linhas.filter(l => !l.ok).length;

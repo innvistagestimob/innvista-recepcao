@@ -32,68 +32,73 @@ def pior_condicao(condicoes) -> str | None:
     return vistas[0] if vistas else None
 
 
-def esperado_de(padrao: dict, capacidade) -> int:
-    q = int(padrao.get("quantidade") or 1)
-    if padrao.get("regra") == "por_hospede":
-        return q * max(int(capacidade or 1), 1)
-    return q
+def esperado_de(padrao: dict | None, capacidade, na_stays: int) -> int:
+    """
+    A base é o inventário do próprio apartamento na Stays: o esperado é a
+    quantidade cadastrada lá. A única regra por cima é a dos itens "por
+    hóspede" (talheres, pratos, copos…), que precisam acompanhar a capacidade.
+    """
+    if padrao and padrao.get("regra") == "por_hospede":
+        return max(int(padrao.get("quantidade") or 1) * max(int(capacidade or 1), 1), 1)
+    return na_stays
 
 
 def comparar(padroes: list, capacidade, linhas: list, nomes: dict, condicoes: dict) -> list:
     """
-    padroes: linhas ativas de aud_inv_padrao.
+    padroes: linhas ativas de aud_inv_padrao (servem para a regra por
+             hóspede e para juntar nomes diferentes do mesmo item).
     linhas: inventário da Stays, de todos os cômodos do imóvel
             ({_idname, _i_qnt, _idcondName, note}).
-    Devolve uma linha por item padrão (sempre, mesmo que falte na Stays) e
-    uma por item da Stays que não está no padrão.
+    Devolve uma linha por item que o apartamento tem na Stays. Item que não
+    está na lista do apartamento não vira linha nem pendência.
     """
-    dono = {}
+    dono, por_id = {}, {}
     for p in padroes:
+        por_id[p["id"]] = p
         for ident in p.get("ids_stays") or []:
             dono[ident] = p["id"]
 
-    soma, conds, notas = {}, {}, {}
+    soma, conds, notas, ordem = {}, {}, {}, []
     for l in linhas:
         ident = l.get("_idname")
         if not ident:
             continue
         chave = f"p:{dono[ident]}" if ident in dono else f"s:{ident}"
+        if chave not in soma:
+            ordem.append(chave)
         try:
             qtd = max(int(l.get("_i_qnt") or 0), 0)
         except (TypeError, ValueError):
             qtd = 0
         soma[chave] = soma.get(chave, 0) + qtd
         conds.setdefault(chave, []).append(condicoes.get(l.get("_idcondName")))
+        # Quando o item entra por equivalência (caneca contando como xícara),
+        # o nome usado na Stays fica na descrição, para ninguém se perder.
+        nome_stays = nomes.get(ident)
+        if ident in dono and nome_stays and nome_stays.lower() != por_id[dono[ident]]["nome"].lower():
+            if nome_stays not in notas.setdefault(chave, []):
+                notas[chave].append(nome_stays)
         n = nota_segura(l.get("note"))
         if n:
             notas.setdefault(chave, []).append(n)
 
     saida = []
-    for p in padroes:
-        chave = f"p:{p['id']}"
-        esperado = esperado_de(p, capacidade)
-        tem = soma.get(chave, 0)
+    for chave in ordem:
+        padrao = por_id.get(int(chave[2:])) if chave.startswith("p:") else None
+        tem = soma[chave]
+        esperado = esperado_de(padrao, capacidade, tem)
         cond = pior_condicao(conds.get(chave, []))
-        if tem == 0:
-            situacao = "faltando"
-        elif tem < esperado:
+        if tem < esperado:
             situacao = "abaixo"
         elif cond in CONDICAO_RUIM:
             situacao = "condição"
         else:
             situacao = "ok"
-        saida.append({"chave": chave, "padrao_id": p["id"], "nome": p["nome"],
+        saida.append({"chave": chave, "padrao_id": padrao["id"] if padrao else None,
+                      "nome": padrao["nome"] if padrao else (nomes.get(chave[2:]) or "item sem nome na Stays"),
                       "esperado": esperado, "na_stays": tem, "condicao": cond,
                       "notas": " | ".join(notas.get(chave, []))[:400] or None,
                       "situacao": situacao})
-
-    for chave in sorted(k for k in soma if k.startswith("s:")):
-        cond = pior_condicao(conds.get(chave, []))
-        saida.append({"chave": chave, "padrao_id": None,
-                      "nome": nomes.get(chave[2:]) or "item sem nome na Stays",
-                      "esperado": None, "na_stays": soma[chave], "condicao": cond,
-                      "notas": " | ".join(notas.get(chave, []))[:400] or None,
-                      "situacao": "condição" if cond in CONDICAO_RUIM else "fora do padrão"})
     return saida
 
 

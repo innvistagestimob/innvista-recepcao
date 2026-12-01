@@ -7,16 +7,17 @@ ou na mão, pelo botão "Run workflow".
 
 O que faz, para cada apartamento de aud_apartamentos:
   1. Lê o inventário cadastrado na Stays (todos os cômodos).
-  2. Compara com a lista padrão (aud_inv_padrao); a quantidade dos itens
-     "por hóspede" é multiplicada pela capacidade do apartamento.
-  3. Abre pendência para item faltando, abaixo do esperado ou em condição
-     ruim/quebrado.
+  2. A base é a lista do próprio apartamento na Stays. A única regra por
+     cima é a dos itens "por hóspede" de aud_inv_padrao (talheres, pratos,
+     copos…), que precisam acompanhar a capacidade do apartamento.
+  3. Abre pendência para item por hóspede abaixo da capacidade ou item em
+     condição ruim/quebrado.
   4. Pendência que aparece corrigida na Stays vira "aguardando validação".
      NUNCA fecha sozinha: quem fecha é a conferência no painel.
 No fim grava uma linha em aud_rodadas, com data, hora e o resumo.
 
 Só LÊ a Stays. Só grava em aud_inv_itens e aud_rodadas. As colunas de
-conferência (conferido_*) não entram no payload, então o que o master
+conferência (conferido_*, observacao) não entram no payload, então o que o master
 registrou no painel nunca é sobrescrito.
 """
 
@@ -29,7 +30,7 @@ from sync_stays import (HTTP, STAYS, STAYS_AUTH, SB, SB_HEAD, TZ, TEMPO_LIMITE,
                         PAUSA_PAGINA, gravar, log)
 from inventario_regras import comparar, proximo
 
-VERSAO = "v1.0"
+VERSAO = "v1.1"
 CABECALHO_STAYS = {"Authorization": STAYS_AUTH, "Accept": "application/json"}
 # Acima disto de apartamentos sem leitura, a rodada é dada como falha.
 LIMITE_DE_FALHAS = 0.2
@@ -149,7 +150,7 @@ def main() -> int:
     r = HTTP.post(f"{SB}/rest/v1/aud_rodadas", headers={**SB_HEAD, "Prefer": "return=minimal"},
                   timeout=TEMPO_LIMITE, data=json.dumps({
                       "data": agora, "tipo": "Inventário semanal (automático)",
-                      "escopo": f"Inventário da Stays × lista padrão ({len(padroes)} itens)",
+                      "escopo": "Inventário de cada apartamento na Stays; itens por hóspede conferidos contra a capacidade",
                       "verificado": resumo,
                       "nao_verificado": ("Sem leitura: " + ", ".join(falhas)) if falhas
                                         else "Presença física dos itens (depende da conferência no local).",
