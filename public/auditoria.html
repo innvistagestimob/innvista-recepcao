@@ -45,6 +45,11 @@ body{margin:0;background:var(--ground);color:var(--ink);
   font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
   font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
 button,select,input,textarea{font:inherit;color:inherit}
+select,input,textarea{background:var(--surface);color:var(--ink);border:1px solid var(--line-2);border-radius:7px;padding:4px 7px}
+input[type=checkbox]{padding:0;accent-color:var(--accent)}
+a{color:var(--accent-ink)}
+a.btn{color:var(--ink);text-decoration:none}
+td select{font-size:13px;max-width:190px}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
 .wrap{max-width:1240px;margin:0 auto;padding:0 22px 60px}
@@ -170,7 +175,7 @@ if (typeof supabase === 'undefined') {
 const sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON, {
   auth: { detectSessionInUrl: true, persistSession: true, autoRefreshToken: true }
 });
-const VERSAO = 'auditoria v1.0';
+const VERSAO = 'auditoria v1.1';
 console.log('[auditoria] ' + VERSAO);
 
 const $ = id => document.getElementById(id);
