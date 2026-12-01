@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Auditoria Innvista</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{
+  --ground:#F4F7F9;--surface:#FFFFFF;--surface-2:#EDF2F5;--surface-3:#E3EAEF;
+  --ink:#131C25;--ink-2:#3B4B59;--muted:#6A7C8B;--line:#DBE3E9;--line-2:#C2CDD6;
+  --accent:#0E7C7B;--accent-soft:#DFF0EF;--accent-ink:#0A5F5E;
+  --crit:#A32218;--crit-soft:#FAE6E4;--crit-line:#E8B5B0;
+  --warn:#8A5200;--warn-soft:#FAF0DB;--warn-line:#E6CB94;
+  --good:#1B6340;--good-soft:#E0F0E8;--good-line:#A8D4BE;
+  --viol:#5B3A9E;--viol-soft:#EEE8FA;--viol-line:#C9B8EE;
+  --shadow:0 1px 2px rgba(19,28,37,.06),0 4px 12px rgba(19,28,37,.05);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --ground:#0D1319;--surface:#141C24;--surface-2:#1B242D;--surface-3:#232E38;
+  --ink:#E6ECF2;--ink-2:#B4C1CC;--muted:#8496A4;--line:#25313B;--line-2:#35434F;
+  --accent:#3FB3AF;--accent-soft:#11302F;--accent-ink:#5FC9C5;
+  --crit:#F08B80;--crit-soft:#331816;--crit-line:#5A2A25;
+  --warn:#E0AC5C;--warn-soft:#2D2211;--warn-line:#513E1C;
+  --good:#6FC79A;--good-soft:#13281E;--good-line:#254A36;
+  --viol:#B49BEE;--viol-soft:#211936;--viol-line:#3B2E5C;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 14px rgba(0,0,0,.25);
+}}
+:root[data-theme="dark"]{
+  --ground:#0D1319;--surface:#141C24;--surface-2:#1B242D;--surface-3:#232E38;
+  --ink:#E6ECF2;--ink-2:#B4C1CC;--muted:#8496A4;--line:#25313B;--line-2:#35434F;
+  --accent:#3FB3AF;--accent-soft:#11302F;--accent-ink:#5FC9C5;
+  --crit:#F08B80;--crit-soft:#331816;--crit-line:#5A2A25;
+  --warn:#E0AC5C;--warn-soft:#2D2211;--warn-line:#513E1C;
+  --good:#6FC79A;--good-soft:#13281E;--good-line:#254A36;
+  --viol:#B49BEE;--viol-soft:#211936;--viol-line:#3B2E5C;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 14px rgba(0,0,0,.25);
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--ground);color:var(--ink);
+  font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 22px 60px}
+.top{position:sticky;top:0;z-index:20;background:var(--surface);border-bottom:1px solid var(--line);box-shadow:var(--shadow)}
+.top-in{max-width:1240px;margin:0 auto;padding:14px 22px 0;display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px}
+.brand{display:flex;align-items:baseline;gap:11px;margin-right:auto}
+.brand h1{font-family:"Archivo",sans-serif;font-weight:700;font-size:19px;letter-spacing:-.015em;margin:0}
+.brand .sub{font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.11em;text-transform:uppercase;color:var(--muted)}
+.quem{font-size:12.5px;color:var(--muted)}
+.tabbar{display:flex;gap:4px;overflow-x:auto;max-width:1240px;margin:10px auto 0;padding:0 22px}
+.tabbar button{background:none;border:0;border-bottom:2px solid transparent;padding:9px 12px;font-size:14px;color:var(--ink-2);white-space:nowrap}
+.tabbar button[aria-selected="true"]{border-bottom-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.tabbar .n{font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--muted);margin-left:6px}
+.btn{background:var(--surface);border:1px solid var(--line-2);border-radius:7px;padding:7px 12px;font-size:13.5px}
+.btn:hover{border-color:var(--accent)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn:disabled{opacity:.55;cursor:default}
+.kpis{padding:20px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:14px 16px;box-shadow:var(--shadow);text-align:left}
+button.kpi:hover{border-color:var(--accent)}
+.kpi .v{font-family:"Archivo",sans-serif;font-weight:700;font-size:29px;line-height:1;font-variant-numeric:tabular-nums}
+.kpi .k{font-size:12.5px;color:var(--muted);margin-top:7px;line-height:1.35}
+h2{font-family:"Archivo",sans-serif;font-size:16px;margin:26px 0 10px}
+.cx{background:var(--surface);border:1px solid var(--line);border-radius:9px;box-shadow:var(--shadow);padding:14px 16px;margin-top:12px}
+.filtros{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 10px;align-items:center}
+.filtros select,.filtros input,.campo select,.campo input,.campo textarea{background:var(--surface);border:1px solid var(--line-2);border-radius:7px;padding:6px 9px;font-size:13.5px}
+.filtros .cont{margin-left:auto;font-size:12.5px;color:var(--muted)}
+.tw{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:9px;box-shadow:var(--shadow)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:500;white-space:nowrap;background:var(--surface-2);position:sticky;top:0}
+th[data-ord]{cursor:pointer}
+tbody tr:last-child td{border-bottom:0}
+tr.lk{cursor:pointer}
+tr.lk:hover td{background:var(--surface-2)}
+.num{font-variant-numeric:tabular-nums;text-align:right}
+.pl{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 7px;border-radius:5px;border:1px solid var(--line-2);white-space:nowrap}
+.pl.P0{background:var(--crit-soft);color:var(--crit);border-color:var(--crit-line)}
+.pl.P1{background:var(--warn-soft);color:var(--warn);border-color:var(--warn-line)}
+.pl.P2{background:var(--viol-soft);color:var(--viol);border-color:var(--viol-line)}
+.pl.ok{background:var(--good-soft);color:var(--good);border-color:var(--good-line)}
+.crit{color:var(--crit)}.warn{color:var(--warn)}.good{color:var(--good)}.mut{color:var(--muted)}
+.peq{font-size:12.5px;color:var(--muted)}
+.tela{min-height:100vh;display:grid;place-items:center;padding:22px}
+.cartao{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:26px;width:min(380px,100%)}
+.cartao h1{font-family:"Archivo",sans-serif;font-size:20px;margin:0 0 4px}
+.cartao label{display:block;font-size:12.5px;color:var(--muted);margin:12px 0 4px}
+.cartao input{width:100%;background:var(--surface);border:1px solid var(--line-2);border-radius:7px;padding:8px 10px}
+.cartao .btn{width:100%;margin-top:14px;padding:9px}
+.erro{background:var(--crit-soft);color:var(--crit);border:1px solid var(--crit-line);border-radius:7px;padding:8px 10px;font-size:13px;margin-top:12px}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);padding:0;width:min(980px,96vw);max-height:92vh}
+dialog::backdrop{background:rgba(10,16,22,.55)}
+.dh{position:sticky;top:0;background:var(--surface);border-bottom:1px solid var(--line);padding:14px 18px;display:flex;gap:12px;align-items:center;z-index:2}
+.dh h3{font-family:"Archivo",sans-serif;font-size:18px;margin:0;margin-right:auto}
+.db{padding:4px 18px 22px}
+.campo{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted)}
+.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px 14px}
+.checks{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13.5px;color:var(--ink)}
+.linha{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:13.5px;align-items:flex-start}
+.linha:first-child{border-top:0}
+.linha .d{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--muted);white-space:nowrap;min-width:92px}
+.txt{white-space:pre-wrap;font-size:13.5px;background:var(--surface-2);border-radius:7px;padding:10px 12px;margin:6px 0 0}
+.aviso{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--surface);padding:10px 16px;border-radius:8px;font-size:13.5px;z-index:99;max-width:92vw}
+.etapa{display:flex;gap:9px;align-items:flex-start;padding:5px 0;font-size:13.5px}
+.etapa input{margin-top:4px}
+@media (max-width:640px){.wrap{padding:0 12px 50px}.top-in,.tabbar{padding-left:12px;padding-right:12px}th,td{padding:7px 8px}}
+</style>
+</head>
+<body>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
+// Mesmo projeto e mesma chave publicável da recepção. Quem protege os dados
+// é a regra de linha do banco (aud_is_master), não esta página.
+const CONFIG = {
+  SUPABASE_URL:  'https://fvduinlletfotoolyzgr.supabase.co',
+  SUPABASE_ANON: 'sb_publishable_ZWkTc16YgsU0CfJAphPIeQ_wPHtA7Af'
+};
+</script>
+
+<div id="login" class="tela" hidden>
+  <div class="cartao">
+    <h1>Auditoria Innvista</h1>
+    <div class="peq">Acesso restrito à conta master.</div>
+    <div id="loginErro" class="erro" hidden></div>
+    <button id="entrarGoogle" class="btn" type="button">Entrar com Google</button>
+    <form id="formSenha">
+      <label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required>
+      <label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" required>
+      <button class="btn pri" type="submit">Entrar</button>
+    </form>
+  </div>
+</div>
+
+<div id="semAcesso" class="tela" hidden>
+  <div class="cartao">
+    <h1>Sem acesso</h1>
+    <p>Este painel é só da conta master. Você entrou como <b id="semAcessoQuem"></b>.</p>
+    <a class="btn" href="./" style="display:block;text-align:center;text-decoration:none">Ir para a recepção</a>
+    <button id="sair2" class="btn" type="button">Sair</button>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <header class="top">
+    <div class="top-in">
+      <div class="brand"><h1>Auditoria</h1><span class="sub">Innvista · master</span></div>
+      <span class="quem" id="quem"></span>
+      <button id="recarregar" class="btn" type="button">Atualizar</button>
+      <button id="sair" class="btn" type="button">Sair</button>
+    </div>
+    <div class="tabbar" role="tablist" id="tabbar"></div>
+  </header>
+  <main class="wrap" id="main"></main>
+</div>
+
+<dialog id="ficha"><div class="dh"><h3 id="fichaTitulo"></h3><button class="btn" type="button" id="fichaFechar">Fechar</button></div><div class="db" id="fichaCorpo"></div></dialog>
+
+<script>
+if (typeof supabase === 'undefined') {
+  document.body.innerHTML = '<div class="tela"><div class="cartao"><h1>Não foi possível abrir</h1><p>A biblioteca do Supabase não carregou. Confira a internet ou um bloqueador de anúncios e recarregue a página.</p></div></div>';
+  throw new Error('supabase-js não carregou');
+}
+const sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON, {
+  auth: { detectSessionInUrl: true, persistSession: true, autoRefreshToken: true }
+});
+const VERSAO = 'auditoria v1.0';
+console.log('[auditoria] ' + VERSAO);
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const STATUS = ['Aberto', 'Aguardando decisão', 'Aprovado', 'Em execução', 'Aguardando validação', 'Concluído', 'Descartado'];
+const PRIOS = ['P0', 'P1', 'P2', 'P3', 'Não verificado'];
+const FECHADO = s => s === 'Concluído' || s === 'Descartado';
+const CONFERIR = [['textos', 'Textos'], ['fotos', 'Fotos'], ['comodidades', 'Comodidades'], ['regras_da_casa', 'Regras da casa'], ['precos', 'Preços'], ['avaliacoes', 'Avaliações'], ['ndocs', 'Ndocs'], ['canais', 'Canais'], ['vistoria_fisica', 'Vistoria no local']];
+const EMPRESAS = ['Joy Cleaner', 'Intense Clean', 'Studio Clean'];
+const hojeSP = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+const dataBR = v => {
+  if (!v) return '';
+  const t = String(v);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t.slice(8, 10) + '/' + t.slice(5, 7) + '/' + t.slice(0, 4);
+  const d = new Date(t);
+  return isNaN(d) ? esc(t) : d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+};
+const dias = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
+const maisDias = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+const moeda = v => v == null ? '—' : 'R$ ' + Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 0 });
+function avisar(msg) { const el = document.createElement('div'); el.className = 'aviso'; el.textContent = msg; ($('ficha').open ? $('ficha') : document.body).appendChild(el); setTimeout(() => el.remove(), 6000); }
+
+const D = { aptos: [], apont: [], val: [], rodadas: [], decisoes: [], onb: [], etapas: [], ind: {}, cards: [] };
+let view = 'painel', usuario = null;
+const F = { predio: '', venc: '', busca: '', area: '', prio: '', status: 'abertos', ord: 'p0', dir: -1 };
+
+/* ---------------- autenticação ---------------- */
+function mostrar(qual) { for (const id of ['login', 'semAcesso', 'app']) $(id).hidden = id !== qual; }
+function erroLogin(m) { const e = $('loginErro'); e.textContent = m; e.hidden = false; }
+$('entrarGoogle').addEventListener('click', async () => {
+  const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.href.split('#')[0] } });
+  if (error) erroLogin(error.message);
+});
+$('formSenha').addEventListener('submit', async e => {
+  e.preventDefault();
+  const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('senha').value });
+  if (error) erroLogin('Não foi possível entrar. Confira e-mail e senha.');
+});
+async function sair() { await sb.auth.signOut(); location.reload(); }
+$('sair').addEventListener('click', sair); $('sair2').addEventListener('click', sair);
+
+let abrindo = false;
+async function aoMudarSessao(sessao) {
+  if (!sessao) { usuario = null; $('main').innerHTML = ''; for (const k of ['aptos', 'apont', 'val', 'rodadas', 'decisoes', 'onb', 'etapas', 'cards']) D[k] = []; D.ind = {}; mostrar('login'); return; }
+  if (abrindo || (usuario && usuario.id === sessao.user.id)) return;
+  abrindo = true;
+  try {
+    usuario = sessao.user;
+    const { data, error } = await sb.rpc('aud_is_master');
+    if (error) { usuario = null; mostrar('login'); erroLogin('Não foi possível verificar o acesso (' + error.message + '). Recarregue a página para tentar de novo.'); return; }
+    if (data !== true) { $('semAcessoQuem').textContent = usuario.email || ''; mostrar('semAcesso'); return; }
+    $('quem').textContent = usuario.email || '';
+    mostrar('app');
+    await carregar();
+  } finally { abrindo = false; }
+}
+sb.auth.onAuthStateChange((ev, sessao) => { setTimeout(() => aoMudarSessao(sessao), 0); });
+sb.auth.getSession().then(({ data }) => aoMudarSessao(data.session));
+
+/* ---------------- dados ---------------- */
+async function tudo(tabela, ordem, colunas) {
+  const saida = []; const passo = 1000;
+  for (let de = 0; ; de += passo) {
+    let q = sb.from(tabela).select(colunas || '*').range(de, de + passo - 1);
+    if (ordem) q = q.order(ordem, { ascending: true });
+    const { data, error } = await q;
+    if (error) throw new Error(tabela + ': ' + error.message);
+    saida.push(...data);
+    if (data.length < passo) break;
+  }
+  return saida;
+}
+async function carregar() {
+  $('main').innerHTML = '<p class="peq" style="margin-top:24px">Carregando…</p>';
+  try {
+    const [aptos, apont, val, rodadas, decisoes, onb, etapas, ind, cards] = await Promise.all([
+      tudo('aud_v_apartamentos', 'nome'), tudo('aud_apontamentos', 'id'), tudo('aud_validacoes', 'id'), tudo('aud_rodadas', 'id'),
+      tudo('aud_decisoes', 'id'), tudo('aud_v_onboarding', 'id'), tudo('aud_onboarding_etapas', 'id'), tudo('aud_indicadores', 'id'), tudo('aud_cards', 'id')]);
+    Object.assign(D, { aptos, apont, val, rodadas, decisoes, onb, etapas, cards });
+    D.ind = {};
+    for (const i of ind) (D.ind[i.codigo] = D.ind[i.codigo] || []).push(i);
+    desenhar();
+  } catch (e) { $('main').innerHTML = '<div class="erro">Não foi possível carregar os dados: ' + esc(e.message) + '</div>'; }
+}
+$('recarregar').addEventListener('click', carregar);
+
+const notaDe = cod => { const l = D.ind[cod]; if (!l || !l.length) return null; const a = l[l.length - 1].dados && l[l.length - 1].dados.avaliacoes; return a && a.avg != null ? Number(a.avg) : null; };
+function prazo(a) {
+  if (!a.ultima_completa) return { txt: 'nunca validado por completo', cls: 'crit', venc: true, ord: -99999 };
+  if (!a.proxima_validacao) return { txt: 'sem data definida', cls: 'warn', venc: false, ord: 99999 };
+  const d = dias(hojeSP(), a.proxima_validacao);
+  if (d < 0) return { txt: 'vencida há ' + (-d) + ' d', cls: 'crit', venc: true, ord: d };
+  return { txt: dataBR(a.proxima_validacao) + ' (' + d + ' d)', cls: d <= 15 ? 'warn' : 'mut', venc: false, ord: d };
+}
+const sugestaoDias = a => (a.p0 > 0 || (notaDe(a.codigo) != null && notaDe(a.codigo) < 4)) ? 30 : 90;
+
+/* ---------------- telas ---------------- */
+const TABS = [
+  ['painel', 'Painel', () => ''], ['aptos', 'Apartamentos', () => D.aptos.length],
+  ['onb', 'Onboarding', () => D.onb.filter(o => !o.concluido_em).length],
+  ['apont', 'Apontamentos', () => D.apont.filter(x => !FECHADO(x.status) && x.prioridade !== 'Não verificado').length],
+  ['rodadas', 'Rodadas', () => D.rodadas.length], ['decisoes', 'Decisões', () => D.decisoes.length], ['importar', 'Importar', () => '']];
+function desenhar() {
+  $('tabbar').innerHTML = TABS.map(t => `<button role="tab" data-v="${t[0]}" aria-selected="${t[0] === view}">${t[1]}<span class="n">${t[2]()}</span></button>`).join('');
+  ({ painel: vPainel, aptos: vAptos, onb: vOnb, apont: vApont, rodadas: vRodadas, decisoes: vDecisoes, importar: vImportar })[view]();
+}
+$('tabbar').addEventListener('click', e => { const b = e.target.closest('[role=tab]'); if (!b) return; view = b.dataset.v; desenhar(); });
+
+function vPainel() {
+  const ab = D.apont.filter(x => !FECHADO(x.status) && x.prioridade !== 'Não verificado');
+  const venc = D.aptos.filter(a => prazo(a).venc);
+  const prox = D.aptos.map(a => [a, prazo(a)]).filter(x => !x[1].venc && x[1].ord <= 15).sort((x, y) => x[1].ord - y[1].ord);
+  const k = (v, t, ir) => `<button class="kpi" type="button" data-ir="${ir}"><div class="v">${v}</div><div class="k">${t}</div></button>`;
+  const porPredio = {};
+  for (const a of D.aptos) { const p = porPredio[a.predio] = porPredio[a.predio] || { n: 0, p0: 0, p1: 0, v: 0 }; p.n++; p.p0 += a.p0; p.p1 += a.p1; if (prazo(a).venc) p.v++; }
+  $('main').innerHTML = `<div class="kpis">
+    ${k(D.aptos.filter(a => a.p0 > 0).length, 'Apartamentos com P0 aberto', 'aptos:p0')}
+    ${k(ab.length.toLocaleString('pt-BR'), 'Apontamentos abertos', 'apont:abertos')}
+    ${k(ab.filter(x => x.status === 'Aguardando decisão').length, 'Aguardando decisão', 'apont:Aguardando decisão')}
+    ${k(venc.length, 'Sem validação completa em dia', 'aptos:venc')}
+    ${k(D.onb.filter(o => !o.concluido_em).length, 'Em onboarding', 'onb')}
+    </div>
+    <h2>Vencem nos próximos 15 dias</h2>
+    <div class="cx">${prox.length ? prox.map(x => `<div class="linha"><span class="d">${esc(x[1].txt)}</span><a href="#" data-apto="${esc(x[0].codigo)}">${esc(x[0].nome)}</a></div>`).join('') : '<span class="peq">Nenhuma validação vence nos próximos 15 dias.</span>'}</div>
+    <h2>Por prédio</h2>
+    <div class="tw"><table><thead><tr><th>Prédio</th><th class="num">Apartamentos</th><th class="num">P0</th><th class="num">P1</th><th class="num">Sem validação em dia</th></tr></thead><tbody>
+    ${Object.keys(porPredio).sort().map(p => `<tr class="lk" data-predio="${esc(p)}"><td>${esc(p)}</td><td class="num">${porPredio[p].n}</td><td class="num">${porPredio[p].p0 || ''}</td><td class="num">${porPredio[p].p1 || ''}</td><td class="num">${porPredio[p].v || ''}</td></tr>`).join('')}
+    </tbody></table></div>`;
+}
+
+const predios = () => [...new Set(D.aptos.map(a => a.predio))].sort();
+const opt = (lista, atual, vazio) => (vazio != null ? `<option value="">${vazio}</option>` : '') + lista.map(v => `<option${v === atual ? ' selected' : ''}>${esc(v)}</option>`).join('');
+
+function vAptos() {
+  let l = D.aptos.filter(a => (!F.predio || a.predio === F.predio) && (!F.busca || (a.nome + ' ' + a.codigo).toLowerCase().includes(F.busca.toLowerCase())));
+  if (F.venc === 'venc') l = l.filter(a => prazo(a).venc);
+  if (F.venc === 'p0') l = l.filter(a => a.p0 > 0);
+  const chave = { nome: a => a.nome, predio: a => a.predio, p0: a => a.p0, p1: a => a.p1, p2: a => a.p2, p3: a => a.p3, nota: a => notaDe(a.codigo) ?? -1, prazo: a => prazo(a).ord }[F.ord];
+  l.sort((a, b) => { const x = chave(a), y = chave(b); return (x < y ? -1 : x > y ? 1 : a.nome.localeCompare(b.nome)) * F.dir; });
+  const th = (c, t, n) => `<th data-ord="${c}"${n ? ' class="num"' : ''}>${t}${F.ord === c ? (F.dir > 0 ? ' ↑' : ' ↓') : ''}</th>`;
+  $('main').innerHTML = `<div class="filtros">
+    <input id="fBusca" placeholder="Buscar apartamento" value="${esc(F.busca)}">
+    <select id="fPredio">${opt(predios(), F.predio, 'Todos os prédios')}</select>
+    <select id="fVenc"><option value="">Todos</option><option value="venc"${F.venc === 'venc' ? ' selected' : ''}>Sem validação em dia</option><option value="p0"${F.venc === 'p0' ? ' selected' : ''}>Com P0 aberto</option></select>
+    <span class="cont">${l.length} de ${D.aptos.length}</span></div>
+    <div class="tw"><table><thead><tr>${th('nome', 'Apartamento')}${th('predio', 'Prédio')}${th('p0', 'P0', 1)}${th('p1', 'P1', 1)}${th('p2', 'P2', 1)}${th('p3', 'P3', 1)}${th('nota', 'Nota', 1)}<th>Última validação</th>${th('prazo', 'Próxima validação completa')}</tr></thead><tbody>
+    ${l.map(a => { const p = prazo(a), n = notaDe(a.codigo); return `<tr class="lk" data-apto="${esc(a.codigo)}"><td>${esc(a.nome)}${a.variante ? ' <span class="pl">' + esc(a.variante) + '</span>' : ''}</td><td>${esc(a.predio)}</td>
+      <td class="num">${a.p0 ? '<span class="pl P0">' + a.p0 + '</span>' : ''}</td><td class="num">${a.p1 || ''}</td><td class="num">${a.p2 || ''}</td><td class="num">${a.p3 || ''}</td>
+      <td class="num${n != null && n < 4 ? ' crit' : ''}">${n != null ? n.toFixed(2).replace('.', ',') : '—'}</td>
+      <td>${a.ultima_validacao ? dataBR(a.ultima_validacao) + ' · ' + esc(a.ultima_validacao_tipo) : '—'}</td><td class="${p.cls}">${esc(p.txt)}</td></tr>`; }).join('') || '<tr><td colspan="9" class="peq">Nenhum apartamento com esse filtro.</td></tr>'}
+    </tbody></table></div>`;
+}
+
+function vApont() {
+  const nomes = Object.fromEntries(D.aptos.map(a => [a.codigo, a.nome]));
+  let l = D.apont.filter(x => (!F.predio || x.predio === F.predio) && (!F.area || x.area === F.area) && (!F.prio || x.prioridade === F.prio));
+  if (F.status === 'abertos') l = l.filter(x => !FECHADO(x.status) && x.prioridade !== 'Não verificado');
+  else if (F.status) l = l.filter(x => x.status === F.status);
+  if (F.busca) { const b = F.busca.toLowerCase(); l = l.filter(x => ((nomes[x.codigo] || '') + ' ' + x.problema).toLowerCase().includes(b)); }
+  const ordP = p => PRIOS.indexOf(p);
+  l.sort((a, b) => ordP(a.prioridade) - ordP(b.prioridade) || (nomes[a.codigo] || '').localeCompare(nomes[b.codigo] || ''));
+  const areas = [...new Set(D.apont.map(x => x.area))].sort();
+  const mostra = l.slice(0, 400);
+  $('main').innerHTML = `<div class="filtros">
+    <input id="fBusca" placeholder="Buscar apartamento ou problema" value="${esc(F.busca)}">
+    <select id="fPredio">${opt(predios(), F.predio, 'Todos os prédios')}</select>
+    <select id="fArea">${opt(areas, F.area, 'Todas as áreas')}</select>
+    <select id="fPrio">${opt(PRIOS, F.prio, 'Todas as prioridades')}</select>
+    <select id="fStatus"><option value="">Todos os status</option><option value="abertos"${F.status === 'abertos' ? ' selected' : ''}>Abertos</option>${STATUS.map(s => `<option${F.status === s ? ' selected' : ''}>${s}</option>`).join('')}</select>
+    <span class="cont">${l.length.toLocaleString('pt-BR')} apontamentos${l.length > mostra.length ? ' · mostrando ' + mostra.length : ''}</span></div>
+    <div class="tw"><table><thead><tr><th>Prior.</th><th>Apartamento</th><th>Área</th><th>Problema</th><th>Status</th></tr></thead><tbody>
+    ${mostra.map(x => `<tr><td><span class="pl ${esc(x.prioridade)}">${esc(x.prioridade === 'Não verificado' ? 'N/V' : x.prioridade)}</span></td>
+      <td>${x.codigo ? `<a href="#" data-apto="${esc(x.codigo)}">${esc(nomes[x.codigo] || x.codigo)}</a>` : esc(x.predio || 'Carteira')}</td><td>${esc(x.area)}</td>
+      <td>${esc(x.problema)}${x.evidencia ? '<div class="peq">' + esc(x.evidencia) + '</div>' : ''}</td>
+      <td><select data-status="${x.id}">${opt(STATUS, x.status)}</select></td></tr>`).join('') || '<tr><td colspan="5" class="peq">Nenhum apontamento com esse filtro.</td></tr>'}
+    </tbody></table></div>`;
+}
+
+function vRodadas() {
+  $('main').innerHTML = '<h2>Rodadas de auditoria</h2>' + D.rodadas.slice().reverse().map(r => `<div class="cx"><b>${dataBR(r.data)} · ${esc(r.tipo)}</b> <span class="peq">· ${esc(r.responsavel || '')}</span>
+    <div class="grade" style="margin-top:8px"><div><div class="peq">Escopo</div>${esc(r.escopo || '—')}</div><div><div class="peq">Verificado</div>${esc(r.verificado || '—')}</div>
+    <div><div class="peq">Não verificado</div>${esc(r.nao_verificado || '—')}</div><div><div class="peq">Decisões</div>${esc(r.decisoes || '—')}</div></div></div>`).join('');
+}
+
+function vDecisoes() {
+  $('main').innerHTML = `<h2>Registrar decisão</h2><form class="cx" id="formDecisao"><div class="grade">
+    <label class="campo">Data<input type="date" name="data" value="${hojeSP()}" required></label>
+    <label class="campo">Assunto<input name="assunto" required maxlength="120"></label>
+    <label class="campo">Prédio (opcional)<select name="predio">${opt(predios(), '', '—')}</select></label></div>
+    <label class="campo" style="margin-top:10px">Decisão<textarea name="texto" rows="2" required></textarea></label>
+    <button class="btn pri" style="margin-top:10px">Registrar</button></form>
+    <h2>Decisões da gestão</h2><div class="cx">${D.decisoes.slice().reverse().map(d => `<div class="linha"><span class="d">${dataBR(d.data)}</span><div><b>${esc(d.assunto)}</b>${d.predio ? ' <span class="peq">· ' + esc(d.predio) + '</span>' : ''}<div>${esc(d.texto)}</div><div class="peq">${esc(d.registrado_por || '')}</div></div></div>`).join('') || '<span class="peq">Nenhuma decisão registrada.</span>'}</div>`;
+}
+
+function vOnb() {
+  const cartao = o => {
+    const et = D.etapas.filter(e => e.onboarding_id === o.id).sort((a, b) => a.ordem - b.ordem);
+    const fim = !!o.concluido_em, dis = fim ? ' disabled' : '';
+    const sn = (nome, v) => `<select name="${nome}"${dis}><option value="">—</option><option value="true"${v === true ? ' selected' : ''}>Sim</option><option value="false"${v === false ? ' selected' : ''}>Não</option></select>`;
+    return `<form class="cx" data-onb="${o.id}">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><b style="margin-right:auto">${esc(o.nome || 'Sem nome ainda')} <span class="peq">· ${esc(o.codigo || '')} · rascunho detectado em ${dataBR(o.detectado_em)}</span></b>
+      <span class="pl ${fim ? 'ok' : 'P1'}">${fim ? 'Concluído em ' + dataBR(o.concluido_em) : o.etapas_feitas + ' de ' + o.etapas + ' etapas'}</span></div>
+      <div class="grade" style="margin-top:10px">
+        <label class="campo">Nome do apartamento<input name="nome" value="${esc(o.nome || '')}"${dis}></label>
+        <label class="campo">Prédio<input name="predio" value="${esc(o.predio || '')}" list="listaPredios"${dis}></label>
+        <label class="campo">Tipo<input name="tipo" value="${esc(o.tipo || '')}" placeholder="Estúdio"${dis}></label>
+        <label class="campo">Capacidade<input name="capacidade" type="number" min="1" max="20" value="${esc(o.capacidade ?? '')}"${dis}></label>
+        <label class="campo">Empresa de limpeza<select name="empresa_limpeza"${dis}>${opt(o.empresa_limpeza && !EMPRESAS.includes(o.empresa_limpeza) ? EMPRESAS.concat(o.empresa_limpeza) : EMPRESAS, o.empresa_limpeza, '—')}</select></label>
+        <label class="campo">Tem vaga?${sn('tem_vaga', o.tem_vaga)}</label>
+        <label class="campo">Detalhe da vaga<input name="vaga_detalhe" value="${esc(o.vaga_detalhe || '')}" placeholder="Vaga 16"${dis}></label>
+        <label class="campo">Acesso facial?${sn('tem_facial', o.tem_facial)}</label>
+      </div>
+      <label class="campo" style="margin-top:10px">Observação<textarea name="observacao" rows="2"${dis}>${esc(o.observacao || '')}</textarea></label>
+      <div style="margin-top:10px">${et.map(e => `<label class="etapa"><input type="checkbox" data-etapa="${e.id}"${e.feito ? ' checked' : ''}${dis}><span>${esc(e.titulo)}${e.feito ? ' <span class="peq">· ' + esc(e.feito_por || '') + ', ' + dataBR(e.feito_em) + '</span>' : ''}</span></label>`).join('')}</div>
+      ${fim ? '' : '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" type="submit">Salvar ficha</button><button class="btn pri" type="button" data-concluir="' + o.id + '">Concluir onboarding</button></div><div class="peq" style="margin-top:6px">Ao concluir, empresa de limpeza, vaga e acesso facial vão para o cadastro que a recepção usa.</div>'}
+    </form>`;
+  };
+  const ab = D.onb.filter(o => !o.concluido_em), fe = D.onb.filter(o => o.concluido_em);
+  $('main').innerHTML = `<datalist id="listaPredios">${predios().map(p => `<option value="${esc(p)}">`).join('')}</datalist>
+    <h2>Em onboarding</h2>${ab.map(cartao).join('') || '<div class="cx peq">Nenhum rascunho novo na Stays. Quando um anúncio for criado como rascunho, a ficha aparece aqui em até uma hora.</div>'}
+    ${fe.length ? '<h2>Concluídos</h2>' + fe.map(cartao).join('') : ''}`;
+}
+
+function vImportar() {
+  $('main').innerHTML = `<h2>Importar dados de uma rodada</h2><div class="cx">
+    <p style="margin-top:0">Recebe os arquivos gerados pela auditoria: <code>aud_indicadores.json</code> (indicadores por apartamento) e <code>aud_textos.json</code> (propostas de texto). Linhas que já existem são ignoradas.</p>
+    <input type="file" id="arqs" accept=".json,application/json" multiple>
+    <button class="btn pri" id="importarBtn" type="button" style="margin-left:8px">Importar</button>
+    <div id="importarLog" class="txt" hidden></div></div>
+    <p class="peq">Indicadores no banco: ${Object.values(D.ind).reduce((s, l) => s + l.length, 0)} · ${VERSAO}</p>`;
+}
+async function importar() {
+  const log = $('importarLog'); log.hidden = false; log.textContent = '';
+  const diz = t => { log.textContent += t + '\n'; };
+  const arqs = [...$('arqs').files];
+  if (!arqs.length) { diz('Escolha ao menos um arquivo.'); return; }
+  $('importarBtn').disabled = true;
+  try {
+    for (const f of arqs) {
+      let linhas; try { linhas = JSON.parse(await f.text()); } catch (e) { diz(f.name + ': não é um JSON válido.'); continue; }
+      if (!Array.isArray(linhas) || !linhas.length || typeof linhas[0] !== 'object' || linhas[0] === null) { diz(f.name + ': arquivo vazio ou em formato não reconhecido.'); continue; }
+      let tabela, conflito, prontas;
+      if ('dados' in linhas[0]) {
+        tabela = 'aud_indicadores'; conflito = 'codigo,rodada_id';
+        if (linhas.some(l => !l.rodada_id && !l.rodada)) { diz(f.name + ': há linhas sem o número da rodada. Nada foi importado.'); continue; }
+        prontas = linhas.map(l => ({ codigo: l.codigo, rodada_id: l.rodada_id || (D.rodadas[l.rodada - 1] || {}).id, dados: l.dados }));
+        if (prontas.some(l => !l.rodada_id)) { diz(f.name + ': rodada não encontrada no banco. Nada foi importado.'); continue; }
+      } else if ('versao' in linhas[0] && 'titulo' in linhas[0]) {
+        tabela = 'aud_textos'; conflito = 'codigo,versao';
+        prontas = linhas.map(l => ({ codigo: l.codigo, versao: l.versao, data: l.data, situacao: l.situacao || 'proposta', titulo: l.titulo, resumo: l.resumo, espaco: l.espaco, a_confirmar: l.a_confirmar }));
+      } else { diz(f.name + ': formato não reconhecido.'); continue; }
+      let ok = 0;
+      for (let i = 0; i < prontas.length; i += 50) {
+        const { data, error } = await sb.from(tabela).upsert(prontas.slice(i, i + 50), { onConflict: conflito, ignoreDuplicates: true }).select('codigo');
+        if (error) { diz(f.name + ': erro — ' + error.message); break; }
+        ok += (data || []).length;
+      }
+      diz(f.name + ': ' + ok + ' linhas novas gravadas em ' + tabela + '; ' + (prontas.length - ok) + ' já existiam ou não entraram.');
+    }
+    const texto = log.textContent;
+    await carregar();
+    const novo = $('importarLog'); if (novo) { novo.hidden = false; novo.textContent = texto; }
+  } finally { const b = $('importarBtn'); if (b) b.disabled = false; }
+}
+
+/* ---------------- ficha do apartamento ---------------- */
+async function abrirFicha(cod) {
+  const a = D.aptos.find(x => x.codigo === cod); if (!a) return;
+  $('fichaTitulo').textContent = a.nome + ' · ' + a.predio;
+  $('fichaCorpo').innerHTML = '<p class="peq">Carregando…</p>';
+  if (!$('ficha').open) $('ficha').showModal();
+  const ap = D.apont.filter(x => x.codigo === cod).sort((x, y) => PRIOS.indexOf(x.prioridade) - PRIOS.indexOf(y.prioridade));
+  const vals = D.val.filter(v => v.codigo === cod).sort((x, y) => String(y.validado_em).localeCompare(String(x.validado_em)));
+  const inds = D.ind[cod] || [];
+  const [tx, hi] = await Promise.all([
+    sb.from('aud_textos').select('*').eq('codigo', cod).order('versao', { ascending: false }),
+    ap.length ? sb.from('aud_apontamento_historico').select('*').in('apontamento_id', ap.map(x => x.id)).order('id') : Promise.resolve({ data: [] })]);
+  if (tx.error || hi.error) avisar('Parte da ficha não carregou: ' + ((tx.error || hi.error).message));
+  const textos = tx.data || [], hist = hi.data || [];
+  const card = D.cards.find(c => c.codigo === cod && /^https:\/\/trello\.com\//.test(c.url || ''));
+  const p = prazo(a), sug = sugestaoDias(a);
+  const linhaInd = (rot, f) => `<tr><td>${rot}</td>${inds.map(i => `<td class="num">${esc(f(i.dados || {}))}</td>`).join('')}</tr>`;
+  const pct = v => v == null ? '—' : String(v).replace('.', ',') + (String(v).includes('%') ? '' : '%');
+  $('fichaCorpo').innerHTML = `
+    <div class="filtros" style="margin-top:14px"><span class="pl">${esc(a.codigo)}</span>${a.variante ? '<span class="pl">' + esc(a.variante) + '</span>' : ''}<span class="peq">${esc(a.tipo || '')} · até ${esc(a.capacidade ?? '?')} hóspedes</span>
+      ${card ? `<a class="btn" href="${esc(card.url)}" target="_blank" rel="noopener">Card no Trello</a>` : ''}
+      <span class="cont ${p.cls}">Validação completa: ${esc(p.txt)}</span></div>
+
+    <h2>Indicadores por rodada</h2>
+    ${inds.length ? `<div class="tw"><table><thead><tr><th></th>${inds.map(i => `<th class="num">${esc(dataBR((D.rodadas.find(r => r.id === i.rodada_id) || {}).data))}</th>`).join('')}</tr></thead><tbody>
+      ${linhaInd('Ocupação no período', d => pct(d.financeiro && d.financeiro.occ))}${linhaInd('Diária média', d => moeda(d.financeiro && d.financeiro.adr))}
+      ${linhaInd('RevPAR', d => moeda(d.financeiro && d.financeiro.revpar))}${linhaInd('Receita bruta', d => moeda(d.financeiro && d.financeiro.gross))}
+      ${linhaInd('Reservas', d => (d.financeiro && d.financeiro.n) ?? '—')}${linhaInd('Cancelamento', d => pct(d.financeiro && d.financeiro.canc_rate))}
+      ${linhaInd('Nota média', d => d.avaliacoes && d.avaliacoes.avg != null ? String(d.avaliacoes.avg).replace('.', ',') + ' (' + d.avaliacoes.n + ')' : '—')}
+      ${linhaInd('Negativas sem resposta', d => (d.avaliacoes && d.avaliacoes.low_unreplied) ?? '—')}
+      ${linhaInd('Preço mín. / base / máx.', d => d.pricelabs ? [d.pricelabs.min, d.pricelabs.base, d.pricelabs.max].map(v => v ?? '—').join(' / ') : '—')}
+      ${linhaInd('Ocupação próximos 30 dias', d => (d.pricelabs && d.pricelabs.occupancy_next_30) || '—')}
+      ${linhaInd('Canais', d => (Array.isArray(d.canais) ? d.canais.join(', ') : '') || '—')}${linhaInd('Fotos', d => (d.fotos && d.fotos.n) ?? '—')}
+      </tbody></table></div>` : '<div class="cx peq">Indicadores ainda não carregados para este apartamento. Use a aba Importar.</div>'}
+
+    <h2>Apontamentos (${ap.filter(x => !FECHADO(x.status)).length} em aberto de ${ap.length})</h2>
+    <div class="tw"><table><thead><tr><th>Prior.</th><th>Área</th><th>Problema</th><th>Status</th></tr></thead><tbody>
+    ${ap.map(x => { const h = hist.filter(y => y.apontamento_id === x.id); return `<tr><td><select data-prio="${x.id}">${opt(PRIOS, x.prioridade)}</select></td><td>${esc(x.area)}</td>
+      <td>${esc(x.problema)}${x.evidencia ? '<div class="peq">' + esc(x.evidencia) + '</div>' : ''}${h.map(y => `<div class="peq">${dataBR(y.em)} · ${esc(y.campo)}: ${esc(y.de)} → ${esc(y.para)} · ${esc(y.registrado_por || '')}</div>`).join('')}</td>
+      <td><select data-status="${x.id}">${opt(STATUS, x.status)}</select></td></tr>`; }).join('') || '<tr><td colspan="4" class="peq">Nenhum apontamento.</td></tr>'}
+    </tbody></table></div>
+
+    <h2>Registrar validação</h2>
+    <form class="cx" id="formVal" data-cod="${esc(cod)}">
+      <div class="grade"><label class="campo">Tipo<select name="tipo"><option value="completa">Completa</option><option value="parcial">Parcial</option><option value="vistoria">Vistoria no local</option></select></label>
+      <label class="campo">Resultado<select name="resultado"><option>com pendências</option><option>sem pendências</option></select></label>
+      <label class="campo">Próxima validação (sugestão: ${sug} dias)<input type="date" name="proxima" value="${maisDias(hojeSP(), sug)}"></label></div>
+      <div class="campo" style="margin-top:10px">O que foi conferido<div class="checks">${CONFERIR.map(c => `<label><input type="checkbox" name="c_${c[0]}"> ${c[1]}</label>`).join('')}</div></div>
+      <label class="campo" style="margin-top:10px">Observação<textarea name="observacao" rows="2"></textarea></label>
+      <button class="btn pri" style="margin-top:10px">Registrar validação</button>
+      <div class="peq" style="margin-top:6px">Um registro de validação não pode ser editado nem apagado depois. Para corrigir, registre outro.</div>
+    </form>
+
+    <h2>Validações</h2>
+    <div class="cx">${vals.map(v => `<div class="linha"><span class="d">${dataBR(v.validado_em)}</span><div><b>${esc(v.tipo)}</b> · ${esc(v.resultado)} <span class="peq">· ${esc(v.registrado_por || '')}</span>
+      <div class="peq">Conferido: ${esc(CONFERIR.filter(c => v.conferido && v.conferido[c[0]]).map(c => c[1]).join(', ') || 'nada marcado')}${v.proxima_validacao ? ' · próxima em ' + dataBR(v.proxima_validacao) : ''}</div>${v.observacao ? '<div>' + esc(v.observacao) + '</div>' : ''}</div></div>`).join('') || '<span class="peq">Nenhuma validação registrada.</span>'}</div>
+
+    <h2>Textos propostos</h2>
+    ${textos.map(t => `<div class="cx"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="margin-right:auto">Versão ${Number(t.versao)} · ${dataBR(t.data)}</b><select data-texto="${t.id}">${opt(['proposta', 'aprovada', 'publicada'], t.situacao)}</select></div>
+      ${['pt', 'en', 'es'].map(l => `<details${l === 'pt' ? ' open' : ''}><summary>${l.toUpperCase()} · ${esc((t.titulo || {})[l] || 'sem título')}</summary><div class="txt">${esc((t.resumo || {})[l] || '')}</div><div class="txt">${esc((t.espaco || {})[l] || '')}</div></details>`).join('')}
+      ${t.a_confirmar && Array.isArray(t.a_confirmar.itens) && t.a_confirmar.itens.length ? '<div class="peq" style="margin-top:8px">A confirmar antes de publicar:</div><ul style="margin:4px 0 0;padding-left:18px;font-size:13.5px">' + t.a_confirmar.itens.map(i => '<li>' + esc(i) + '</li>').join('') + '</ul>' : ''}</div>`).join('') || '<div class="cx peq">Textos ainda não carregados para este apartamento. Use a aba Importar.</div>'}`;
+}
+let pendenteRedesenho = false;
+$('fichaFechar').addEventListener('click', () => $('ficha').close());
+$('ficha').addEventListener('close', () => { if (pendenteRedesenho) { pendenteRedesenho = false; desenhar(); } });
+
+/* ---------------- ações ---------------- */
+async function mudarApont(id, campo, valor, el) {
+  const x = D.apont.find(y => y.id === id); if (!x) return;
+  const antes = x[campo];
+  const { error } = await sb.from('aud_apontamentos').update({ [campo]: valor }).eq('id', id);
+  if (error) { avisar('Não foi possível salvar: ' + error.message); el.value = antes; return; }
+  x[campo] = valor;
+  const v = await sb.from('aud_v_apartamentos').select('*').eq('codigo', x.codigo);
+  if (v.data && v.data[0]) { const i = D.aptos.findIndex(a => a.codigo === x.codigo); if (i >= 0) D.aptos[i] = v.data[0]; }
+  avisar('Salvo: ' + campo + ' → ' + valor);
+  if (!$('ficha').open) desenhar(); else pendenteRedesenho = true;
+}
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.status) return mudarApont(Number(t.dataset.status), 'status', t.value, t);
+  if (t.dataset.prio) return mudarApont(Number(t.dataset.prio), 'prioridade', t.value, t);
+  if (t.dataset.texto) return sb.from('aud_textos').update({ situacao: t.value }).eq('id', Number(t.dataset.texto)).then(({ error }) => avisar(error ? 'Não foi possível salvar: ' + error.message : 'Situação do texto: ' + t.value));
+  if (t.dataset.etapa) return (async () => {
+    const form = t.closest('form'), marcado = t.checked;
+    if (form && !(await salvarOnb(form))) { t.checked = !marcado; return; }
+    const { error } = await sb.from('aud_onboarding_etapas').update({ feito: marcado }).eq('id', Number(t.dataset.etapa));
+    if (error) { avisar('Não foi possível salvar: ' + error.message); t.checked = !marcado; return; }
+    await carregar();
+  })();
+  const m = { fPredio: 'predio', fVenc: 'venc', fArea: 'area', fPrio: 'prio', fStatus: 'status' }[t.id];
+  if (m) { F[m] = t.value; desenhar(); }
+});
+let tBusca;
+document.addEventListener('input', e => {
+  if (e.target.id !== 'fBusca') return;
+  F.busca = e.target.value; clearTimeout(tBusca);
+  tBusca = setTimeout(() => { desenhar(); const i = $('fBusca'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 250);
+});
+function abrirFichaSeguro(cod) { return abrirFicha(cod).catch(e => { $('fichaCorpo').innerHTML = '<div class="erro">Não foi possível montar a ficha: ' + esc(e.message) + '</div>'; }); }
+document.addEventListener('click', async e => {
+  const apto = e.target.closest('[data-apto]');
+  if (apto && !e.target.closest('select')) { e.preventDefault(); return abrirFichaSeguro(apto.dataset.apto); }
+  const th = e.target.closest('th[data-ord]');
+  if (th) { if (F.ord === th.dataset.ord) F.dir = -F.dir; else { F.ord = th.dataset.ord; F.dir = ['nome', 'predio', 'prazo'].includes(F.ord) ? 1 : -1; } return desenhar(); }
+  const pr = e.target.closest('tr[data-predio]');
+  if (pr) { F.predio = pr.dataset.predio; F.venc = ''; view = 'aptos'; return desenhar(); }
+  const k = e.target.closest('[data-ir]');
+  if (k) {
+    const [v, f] = k.dataset.ir.split(':'); view = v; F.predio = ''; F.busca = '';
+    if (v === 'aptos') { F.venc = f; F.ord = f === 'p0' ? 'p0' : 'prazo'; F.dir = f === 'p0' ? -1 : 1; }
+    if (v === 'apont') { F.status = f; F.area = ''; F.prio = ''; }
+    return desenhar();
+  }
+  if (e.target.id === 'importarBtn') return importar();
+  const c = e.target.closest('[data-concluir]');
+  if (c) {
+    const form = c.closest('form'); const salvo = await salvarOnb(form); if (!salvo) return;
+    if (!confirm('Concluir o onboarding? O cadastro da recepção (empresa de limpeza, vaga e facial) será atualizado.')) return;
+    const { data, error } = await sb.rpc('aud_onboarding_concluir', { p_id: Number(c.dataset.concluir) });
+    avisar(error ? 'Não foi possível concluir: ' + error.message : ((data && data.mensagem) || 'Concluído.'));
+    await carregar();
+  }
+});
+async function salvarOnb(form) {
+  const f = new FormData(form), b = v => v === 'true' ? true : v === 'false' ? false : null, t = v => (v || '').trim() || null;
+  const { error } = await sb.from('aud_onboarding').update({
+    nome: t(f.get('nome')), predio: t(f.get('predio')), tipo: t(f.get('tipo')), capacidade: f.get('capacidade') ? Number(f.get('capacidade')) : null,
+    empresa_limpeza: t(f.get('empresa_limpeza')), tem_vaga: b(f.get('tem_vaga')), vaga_detalhe: t(f.get('vaga_detalhe')), tem_facial: b(f.get('tem_facial')), observacao: t(f.get('observacao'))
+  }).eq('id', Number(form.dataset.onb));
+  if (error) { avisar('Não foi possível salvar: ' + error.message); return false; }
+  return true;
+}
+document.addEventListener('submit', async e => {
+  const form = e.target;
+  if (form.id === 'formSenha') return;
+  e.preventDefault();
+  if (form.dataset.onb) { if (await salvarOnb(form)) { avisar('Ficha salva.'); await carregar(); } return; }
+  if (form.id === 'formDecisao') {
+    const f = new FormData(form);
+    const { error } = await sb.from('aud_decisoes').insert({ data: f.get('data'), assunto: f.get('assunto').trim(), texto: f.get('texto').trim(), predio: f.get('predio') || null });
+    avisar(error ? 'Não foi possível registrar: ' + error.message : 'Decisão registrada.');
+    if (!error) await carregar();
+    return;
+  }
+  if (form.id === 'formVal') {
+    const f = new FormData(form), cod = form.dataset.cod, conferido = {};
+    for (const c of CONFERIR) conferido[c[0]] = f.get('c_' + c[0]) === 'on';
+    if (!Object.values(conferido).some(Boolean)) { avisar('Marque ao menos um item conferido.'); return; }
+    if (f.get('tipo') === 'completa' && !CONFERIR.filter(c => c[0] !== 'vistoria_fisica').every(c => conferido[c[0]])) {
+      if (!confirm('Validação completa sem todos os itens marcados. Registrar assim mesmo?')) return;
+    }
+    const { error } = await sb.from('aud_validacoes').insert({ codigo: cod, tipo: f.get('tipo'), resultado: f.get('resultado'), conferido, observacao: (f.get('observacao') || '').trim() || null, proxima_validacao: f.get('proxima') || null });
+    if (error) { avisar('Não foi possível registrar: ' + error.message); return; }
+    avisar('Validação registrada.');
+    await carregar(); abrirFichaSeguro(cod);
+  }
+});
+</script>
+</body>
+</html>

@@ -60,7 +60,7 @@ from urllib3.util.retry import Retry
 # adivinhação, a pergunta que já custou caro: "é a versão nova que está
 # rodando?". Se o log não mostrar esta linha, o arquivo no repositório é
 # outro. Suba a versão sempre que mexer no arquivo.
-VERSAO = "v4.3 (um ano de reservas, limpezas até D+7)"
+VERSAO = "v4.4 (rascunhos da Stays viram onboarding na auditoria)"
 
 TZ = timezone(timedelta(hours=-3))          # America/Sao_Paulo
 
@@ -287,13 +287,13 @@ def stays_notas(de: str, ate: str) -> dict:
     return notas
 
 
-def stays_listings() -> list:
+def stays_listings(status: str = "active") -> list:
     saida, pulo, limite = [], 0, 100
     while True:
         r = HTTP.get(
             f"{STAYS}/external/v1/content/listings",
             headers={"Authorization": STAYS_AUTH, "Accept": "application/json"},
-            params={"status": "active", "limit": limite, "skip": pulo},
+            params={"status": status, "limit": limite, "skip": pulo},
             timeout=TEMPO_LIMITE,
         )
         r.raise_for_status()
@@ -593,6 +593,53 @@ def passo_catalogo() -> dict:
     gravar("listings", linhas, "id")
     log(f"catálogo: {len(linhas)} imóveis ativos")
     return por_id
+
+
+def passo_onboarding() -> int:
+    """
+    Rascunhos da Stays viram fichas de onboarding no módulo de auditoria.
+
+    Só INSERE o que ainda não existe (ignore-duplicates): nome, empresa de
+    limpeza e o resto da ficha são preenchidos por gente na auditoria.html,
+    e um upsert comum apagaria isso a cada rodada. As etapas padrão são
+    criadas pelo banco, num gatilho de aud_onboarding.
+
+    Nunca derruba a sincronização: a recepção não pode parar porque o
+    módulo de auditoria falhou. O erro vai para o log e a vida segue.
+    """
+    try:
+        brutos = stays_listings("draft")
+        linhas = []
+        for l in brutos:
+            ident = l.get("_id") or l.get("id")
+            if not ident:
+                continue
+            # Não confia só no filtro da URL: se a Stays um dia ignorar o
+            # parâmetro, todos os imóveis ativos virariam fichas de onboarding.
+            if str(l.get("status") or "").lower() != "draft":
+                continue
+            linhas.append({"listing_id": ident, "codigo": l.get("id"),
+                           "nome": normalizar_apto(l.get("internalName") or "") or None,
+                           "status_stays": "draft", "registrado_por": "sync_stays"})
+        if linhas:
+            r = HTTP.post(
+                f"{SB}/rest/v1/aud_onboarding",
+                headers={**SB_HEAD, "Prefer": "resolution=ignore-duplicates,return=minimal"},
+                params={"on_conflict": "listing_id"},
+                data=json.dumps(linhas, default=str),
+                timeout=TEMPO_LIMITE,
+            )
+            if r.status_code >= 300:
+                raise RuntimeError(f"aud_onboarding: HTTP {r.status_code} — {r.text[:300]}")
+            for i in range(0, len(linhas), 100):
+                ids = ",".join(f'"{l["listing_id"]}"' for l in linhas[i:i + 100])
+                atualizar("aud_onboarding", {"listing_id": f"in.({ids})"},
+                          {"visto_em": datetime.now(TZ).isoformat()})
+        log(f"onboarding: {len(linhas)} rascunhos na Stays")
+        return len(linhas)
+    except Exception as e:
+        log(f"⚠️ onboarding ignorado nesta rodada: {type(e).__name__}: {e}")
+        return 0
 
 
 def mapa_listings() -> tuple:
@@ -1245,6 +1292,11 @@ def main() -> int:
             atualizar("sync_runs", {"id": f"eq.{run_id}"},
                       {"fim": datetime.now(TZ).isoformat(), "status": "ok",
                        "reservas": n_res, "bloqueios": n_eventos})
+
+        # Rascunhos novos: 1×/hora basta. Fica DEPOIS de marcar a rodada
+        # como ok: se a Stays demorar aqui, a recepção já está em dia.
+        if args.completo or agora.minute < 15:
+            passo_onboarding()
         log(f"✅ concluído em {(datetime.now(TZ) - agora).seconds}s")
         return 0
 
