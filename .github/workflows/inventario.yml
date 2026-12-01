@@ -1,0 +1,47 @@
+# Inventário da auditoria: Stays → Supabase (aud_inv_*)
+#
+# Toda segunda-feira à 01:00 de São Paulo. Compara o inventário de cada
+# apartamento na Stays com a lista padrão, atualiza as pendências e marca
+# como "aguardando validação" o que foi corrigido por fora.
+#
+# Só lê a Stays. Não mexe em nada da recepção.
+
+name: inventario
+
+on:
+  schedule:
+    # O cron do GitHub é em UTC. São Paulo é UTC-3 o ano inteiro,
+    # então 01:00 de segunda aqui = 04:00 de segunda em UTC.
+    - cron: '0 4 * * 1'
+  workflow_dispatch:            # botão "Run workflow" para rodar na mão
+
+concurrency:
+  group: inventario-stays
+  cancel-in-progress: false
+
+jobs:
+  inventario:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Testar as regras
+        run: python tests/test_inventario.py
+
+      - name: Atualizar inventário
+        env:
+          STAYS_DOMAIN:         ${{ secrets.STAYS_DOMAIN }}
+          STAYS_CLIENT_ID:      ${{ secrets.STAYS_CLIENT_ID }}
+          STAYS_CLIENT_SECRET:  ${{ secrets.STAYS_CLIENT_SECRET }}
+          SUPABASE_URL:         ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python inventario_stays.py
