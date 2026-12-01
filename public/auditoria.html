@@ -166,6 +166,9 @@ const CONFIG = {
 </div>
 
 <dialog id="ficha"><div class="dh"><h3 id="fichaTitulo"></h3><button class="btn" type="button" id="fichaFechar">Fechar</button></div><div class="db" id="fichaCorpo"></div></dialog>
+<dialog id="obsDlg" style="width:min(520px,94vw)"><form method="dialog" id="formObs" style="padding:16px 18px"><h3 id="obsTitulo" style="margin:0 0 4px;font-size:16px"></h3><div class="peq" id="obsSub"></div>
+  <label class="campo" style="margin-top:12px">Observação (opcional; fica gravada na aba Decisões)<textarea name="obs" rows="3" maxlength="1000"></textarea></label>
+  <div class="filtros" style="margin-top:12px"><button class="btn pri" value="ok">Salvar mudança</button><button class="btn" value="cancelar">Cancelar</button></div></form></dialog>
 
 <script>
 if (typeof supabase === 'undefined') {
@@ -175,7 +178,7 @@ if (typeof supabase === 'undefined') {
 const sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON, {
   auth: { detectSessionInUrl: true, persistSession: true, autoRefreshToken: true }
 });
-const VERSAO = 'auditoria v1.4';
+const VERSAO = 'auditoria v1.5';
 console.log('[auditoria] ' + VERSAO);
 
 const $ = id => document.getElementById(id);
@@ -198,9 +201,9 @@ const maisDias = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.ge
 const moeda = v => v == null ? '—' : 'R$ ' + Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 0 });
 function avisar(msg) { const el = document.createElement('div'); el.className = 'aviso'; el.textContent = msg; ($('ficha').open ? $('ficha') : document.body).appendChild(el); setTimeout(() => el.remove(), 6000); }
 
-const D = { aptos: [], apont: [], val: [], rodadas: [], decisoes: [], onb: [], etapas: [], ind: {}, cards: [], inv: [], padrao: [], links: [], ocorr: [] };
+const D = { aptos: [], apont: [], val: [], rodadas: [], decisoes: [], onb: [], etapas: [], ind: {}, cards: [], inv: [], padrao: [], links: [], ocorr: [], manut: [], pais: [] };
 let view = 'painel', usuario = null;
-const F = { predio: '', venc: '', busca: '', area: '', prio: '', status: 'abertos', ord: 'p0', dir: -1, inv: '', manut: 'manut' };
+const F = { predio: '', venc: '', busca: '', area: '', prio: '', status: 'abertos', ord: 'p0', dir: -1, inv: '', manut: 'manut', manutSt: 'abertas', dec: '' };
 
 /* ---------------- autenticação ---------------- */
 function mostrar(qual) { for (const id of ['login', 'semAcesso', 'app']) $(id).hidden = id !== qual; }
@@ -258,14 +261,70 @@ async function ocorrencias() {
 }
 const CANAIS = ['Airbnb', 'Booking', 'Expedia', 'Decolar', 'Site', 'Outro'];
 const linksDe = cod => D.links.filter(l => l.codigo === cod && /^https:\/\//.test(l.url || '')).sort((x, y) => CANAIS.indexOf(x.canal) - CANAIS.indexOf(y.canal));
-const linksHtml = (cod, curto) => linksDe(cod).map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener"${curto ? ` title="${esc(l.canal)}"` : ' class="btn"'}>${esc(curto ? l.canal.slice(0, 1) : l.canal)}</a>`).join(curto ? ' · ' : '');
+const STAYS_APTO = 'https://innvista.stays.net/i/apartment/';
+const paiDe = cod => { const p = D.pais.find(x => x.codigo === cod && x.pai_codigo); const a = p && D.aptos.find(y => y.codigo === p.pai_codigo); return a ? { codigo: a.codigo, nome: a.nome, confirmado: p.confirmado } : null; };
+/* Links do apartamento: Stays, os canais dele e os do anúncio pai (quando é filho). */
+function linksHtml(cod, curto) {
+  const a = (l, rot, tit) => `<a href="${esc(l.url)}" target="_blank" rel="noopener"${curto ? '' : ' class="btn"'} title="${esc(tit)}">${esc(rot)}</a>`;
+  const stays = /^[A-Za-z0-9]{3,12}$/.test(cod || '') ? a({ url: STAYS_APTO + cod }, curto ? 'S' : 'Stays', 'Abrir o anúncio na Stays') : '';
+  const meus = linksDe(cod), pai = paiDe(cod), doPai = pai ? linksDe(pai.codigo) : [];
+  if (curto) {
+    const tem = new Set(meus.map(l => l.canal));
+    return [stays, ...meus.map(l => a(l, l.canal.slice(0, 1), l.canal)),
+      ...doPai.filter(l => !tem.has(l.canal)).map(l => a(l, l.canal.slice(0, 1) + '↑', l.canal + ' do anúncio pai (' + pai.nome + ')'))].filter(Boolean).join(' · ');
+  }
+  return stays + meus.map(l => a(l, l.canal, l.canal)).join('')
+    + (pai ? `<span class="peq">Pai (${esc(pai.nome)}${pai.confirmado ? '' : ', a confirmar'}):</span>` + (doPai.map(l => a(l, l.canal, l.canal + ' do anúncio pai')).join('') || '<span class="peq">sem links cadastrados</span>') : '');
+}
+/* Acompanhamento das ocorrências de limpeza (aud_manutencoes): uma linha por ocorrência. */
+const manutDe = id => D.manut.find(m => Number(m.cleaning_id) === Number(id)) || {};
+const stManut = x => manutDe(x.id).status || 'Aberto';
+const ehManut = x => !OPERACIONAL.test(String(x.ocorrencia).trim());
+function manutCtl(x) {
+  const m = manutDe(x.id);
+  return `<td><select data-manut="${x.id}" aria-label="Situação da manutenção">${opt(STATUS, m.status || 'Aberto')}</select></td>
+    <td><textarea rows="1" maxlength="2000" data-manutobs="${x.id}" placeholder="o que foi feito, orçamento, fornecedor…" style="min-width:200px;width:100%" aria-label="Observações da manutenção">${esc(m.observacao || '')}</textarea>
+    <input type="url" data-manutlink="${x.id}" value="${esc(m.link || '')}" placeholder="https:// link de fotos ou orçamento" style="width:100%;margin-top:4px" aria-label="Link de fotos ou orçamento">
+    <div class="peq">${/^https:\/\//.test(m.link || '') ? `<a href="${esc(m.link)}" target="_blank" rel="noopener">abrir link</a> · ` : ''}${m.atualizado_em ? 'atualizado em ' + dataBR(m.atualizado_em) + ' · ' + esc(m.registrado_por || '') : 'sem acompanhamento ainda'}</div></td>`;
+}
+async function salvarManut(id, campos, el) {
+  const x = D.ocorr.find(o => Number(o.id) === Number(id)); if (!x) return;
+  const a = aptoDe(x.listing_id);
+  const { data, error } = await sb.from('aud_manutencoes').upsert({ cleaning_id: Number(id), codigo: a ? a.codigo : null, ...campos, atualizado_em: new Date().toISOString() }, { onConflict: 'cleaning_id' }).select();
+  if (error) { avisar('Não foi possível salvar: ' + error.message); if (el && 'status' in campos) el.value = stManut(x); return; }
+  const i = D.manut.findIndex(m => Number(m.cleaning_id) === Number(id));
+  if (data && data[0]) { if (i >= 0) D.manut[i] = data[0]; else D.manut.push(data[0]); }
+  avisar('Manutenção salva.');
+  if ('status' in campos) { if (!$('ficha').open) desenhar(); else pendenteRedesenho = true; }
+}
+function pedirObs(titulo, sub) {
+  return new Promise(res => {
+    const d = $('obsDlg'), f = $('formObs'), t = d.querySelector('textarea');
+    $('obsTitulo').textContent = titulo; $('obsSub').textContent = sub; t.value = '';
+    const fim = v => { f.removeEventListener('submit', enviar); d.removeEventListener('cancel', cancelar); if (d.open) d.close(); res(v); };
+    const enviar = e => { e.preventDefault(); fim(e.submitter && e.submitter.value === 'ok' ? t.value.trim() : null); };
+    const cancelar = () => fim(null);
+    f.addEventListener('submit', enviar); d.addEventListener('cancel', cancelar);
+    d.showModal(); t.focus();
+  });
+}
+const AREAS = () => [...new Set([...D.apont.map(x => x.area), 'Manutenção'])].sort();
+function formApont(cod) {
+  return `<form class="cx" id="formApont"${cod ? ` data-cod="${esc(cod)}"` : ''}><div class="grade">
+    ${cod ? '' : `<label class="campo">Apartamento<select name="codigo" required><option value="">Escolha…</option>${D.aptos.map(a => `<option value="${esc(a.codigo)}">${esc(a.nome)}</option>`).join('')}</select></label>`}
+    <label class="campo">Área<select name="area">${opt(AREAS(), 'Estrutural/Operacional')}</select></label>
+    <label class="campo">Prioridade<select name="prioridade">${opt(['P0', 'P1', 'P2', 'P3'], 'P2')}</select></label></div>
+    <label class="campo" style="margin-top:10px">Pendência identificada<textarea name="problema" rows="2" required maxlength="600"></textarea></label>
+    <label class="campo" style="margin-top:10px">Evidência ou detalhe (opcional)<input name="evidencia" maxlength="400"></label>
+    <button class="btn pri" style="margin-top:10px">Adicionar pendência</button></form>`;
+}
 async function carregar() {
   $('main').innerHTML = '<p class="peq" style="margin-top:24px">Carregando…</p>';
   try {
-    const [aptos, apont, val, rodadas, decisoes, onb, etapas, ind, cards, inv, padrao, links, ocorr] = await Promise.all([
+    const [aptos, apont, val, rodadas, decisoes, onb, etapas, ind, cards, inv, padrao, links, ocorr, manut, pais] = await Promise.all([
       tudo('aud_v_apartamentos', 'nome'), tudo('aud_apontamentos', 'id'), tudo('aud_validacoes', 'id'), tudo('aud_rodadas', 'id'),
-      tudo('aud_decisoes', 'id'), tudo('aud_v_onboarding', 'id'), tudo('aud_onboarding_etapas', 'id'), tudo('aud_indicadores', 'id'), tudo('aud_cards', 'id'), tudo('aud_v_inventario', 'nome'), tudo('aud_inv_padrao', 'ordem'), tudo('aud_links', 'id'), ocorrencias()]);
-    Object.assign(D, { aptos, apont, val, rodadas, decisoes, onb, etapas, cards, inv, padrao, links, ocorr });
+      tudo('aud_decisoes', 'id'), tudo('aud_v_onboarding', 'id'), tudo('aud_onboarding_etapas', 'id'), tudo('aud_indicadores', 'id'), tudo('aud_cards', 'id'), tudo('aud_v_inventario', 'nome'), tudo('aud_inv_padrao', 'ordem'), tudo('aud_links', 'id'), ocorrencias(), tudo('aud_manutencoes', 'id'), tudo('aud_anuncio_pai', 'codigo')]);
+    Object.assign(D, { aptos, apont, val, rodadas, decisoes, onb, etapas, cards, inv, padrao, links, ocorr, manut, pais });
     D.ind = {};
     for (const i of ind) (D.ind[i.codigo] = D.ind[i.codigo] || []).push(i);
     desenhar();
@@ -289,7 +348,7 @@ const TABS = [
   ['onb', 'Onboarding', () => D.onb.filter(o => !o.concluido_em).length],
   ['apont', 'Apontamentos', () => D.apont.filter(x => !FECHADO(x.status) && x.prioridade !== 'Não verificado').length],
   ['inv', 'Inventário', () => D.inv.filter(i => i.abertas > 0 || i.aguardando_validacao > 0).length],
-  ['manut', 'Manutenção', () => D.ocorr.filter(o => !OPERACIONAL.test(String(o.ocorrencia).trim())).length],
+  ['manut', 'Manutenção', () => D.ocorr.filter(o => ehManut(o) && !FECHADO(stManut(o))).length],
   ['rodadas', 'Rodadas', () => D.rodadas.length], ['decisoes', 'Decisões', () => D.decisoes.length], ['importar', 'Importar', () => '']];
 function desenhar() {
   $('tabbar').innerHTML = TABS.map(t => `<button role="tab" data-v="${t[0]}" aria-selected="${t[0] === view}">${t[1]}<span class="n">${t[2]()}</span></button>`).join('');
@@ -311,6 +370,7 @@ function vPainel() {
     ${k(venc.length, 'Sem validação completa em dia', 'aptos:venc')}
     ${k(D.onb.filter(o => !o.concluido_em).length, 'Em onboarding', 'onb')}
     ${k(D.inv.reduce((n, i) => n + Number(i.aguardando_validacao || 0), 0), 'Itens de inventário aguardando validação', 'inv:aguardando')}
+    ${k(D.ocorr.filter(o => ehManut(o) && !FECHADO(stManut(o))).length, 'Manutenções em aberto', 'manut:abertas')}
     </div>
     <h2>Vencem nos próximos 15 dias</h2>
     <div class="cx">${prox.length ? prox.map(x => `<div class="linha"><span class="d">${esc(x[1].txt)}</span><a href="#" data-apto="${esc(x[0].codigo)}">${esc(x[0].nome)}</a></div>`).join('') : '<span class="peq">Nenhuma validação vence nos próximos 15 dias.</span>'}</div>
@@ -353,7 +413,8 @@ function vApont() {
   l.sort((a, b) => ordP(a.prioridade) - ordP(b.prioridade) || (nomes[a.codigo] || '').localeCompare(nomes[b.codigo] || ''));
   const areas = [...new Set(D.apont.map(x => x.area))].sort();
   const mostra = l.slice(0, 400);
-  $('main').innerHTML = `<div class="filtros">
+  $('main').innerHTML = `<details><summary class="btn" style="display:inline-block;margin-top:14px">Nova pendência identificada na revisão</summary>${formApont('')}</details>
+    <div class="filtros">
     <input id="fBusca" placeholder="Buscar apartamento ou problema" value="${esc(F.busca)}">
     <select id="fPredio">${opt(predios(), F.predio, 'Todos os prédios')}</select>
     <select id="fArea">${opt(areas, F.area, 'Todas as áreas')}</select>
@@ -418,28 +479,36 @@ function fichaInv(cod, itens) {
 const aptoDe = lid => D.aptos.find(a => a.listing_id === lid);
 function vManut() {
   const o = (v, t) => `<option value="${v}"${F.manut === v ? ' selected' : ''}>${t}</option>`;
-  const lista = D.ocorr.filter(x => F.manut === 'todas' || !OPERACIONAL.test(String(x.ocorrencia).trim()));
+  const base = D.ocorr.filter(x => F.manut === 'todas' || ehManut(x));
+  const lista = base.filter(x => !F.manutSt || (F.manutSt === 'abertas' ? !FECHADO(stManut(x)) : stManut(x) === F.manutSt));
   const porApto = {};
   for (const x of lista) porApto[x.listing_id] = (porApto[x.listing_id] || 0) + 1;
   $('main').innerHTML = `<h2>Ocorrências anotadas nas limpezas</h2>
-    <div class="peq">O que a recepção registra no campo de ocorrência de cada limpeza. É só leitura: para corrigir ou acrescentar, use o painel da recepção.</div>
+    <div class="peq">O texto da ocorrência vem da recepção e é só leitura aqui. A situação, as observações e o link são da auditoria: salvam sozinhos ao mudar e ficam com data e autor.</div>
     <div class="filtros" style="margin-top:12px"><select id="fManut" aria-label="Filtrar">${o('manut', 'Só apontamentos (sem extensão, cancelada, etc.)')}${o('todas', 'Todas as ocorrências')}</select>
-      <span class="cont">${lista.length} ocorrências em ${Object.keys(porApto).length} apartamentos</span></div>
-    <div class="tw"><table><thead><tr><th>Data</th><th>Apartamento</th><th>Prédio</th><th>Ocorrência</th><th>Empresa</th><th>Registrado por</th><th class="num">No apartamento</th></tr></thead><tbody>
-    ${lista.map(x => { const a = aptoDe(x.listing_id); return `<tr${a ? ` data-apto="${esc(a.codigo)}" style="cursor:pointer"` : ''}><td style="white-space:nowrap">${dataBR(x.dia)}</td><td><b>${esc(a ? a.nome : 'fora da auditoria')}</b></td><td>${esc(a ? a.predio : '—')}</td><td>${esc(x.ocorrencia)}</td><td>${esc(x.empresa || '—')}</td><td>${esc(x.por || '—')}</td><td class="num">${porApto[x.listing_id]}</td></tr>`; }).join('') || '<tr><td colspan="7" class="peq">Nenhuma ocorrência registrada.</td></tr>'}
+      <select id="fManutSt" aria-label="Situação"><option value="">Todas as situações</option><option value="abertas"${F.manutSt === 'abertas' ? ' selected' : ''}>Em aberto</option>${STATUS.map(t => `<option${F.manutSt === t ? ' selected' : ''}>${t}</option>`).join('')}</select>
+      <span class="cont">${lista.length} de ${base.length} ocorrências · ${Object.keys(porApto).length} apartamentos</span></div>
+    <div class="tw"><table><thead><tr><th>Data</th><th>Apartamento</th><th>Ocorrência</th><th>Situação</th><th>Observações, orçamento, fotos</th></tr></thead><tbody>
+    ${lista.map(x => { const a = aptoDe(x.listing_id); return `<tr${a ? ` data-apto="${esc(a.codigo)}"` : ''}><td style="white-space:nowrap">${dataBR(x.dia)}</td><td${a ? ' style="cursor:pointer"' : ''}><b>${esc(a ? a.nome : 'fora da auditoria')}</b><div class="peq">${esc(a ? a.predio : '—')} · ${porApto[x.listing_id]} no filtro</div></td><td>${esc(x.ocorrencia)}<div class="peq">${esc(x.empresa || '—')}${x.por ? ' · ' + esc(x.por) : ''}</div></td>${manutCtl(x)}</tr>`; }).join('') || '<tr><td colspan="5" class="peq">Nenhuma ocorrência neste filtro.</td></tr>'}
     </tbody></table></div>`;
 }
 function fichaManut(a) {
-  const l = D.ocorr.filter(x => x.listing_id === a.listing_id && !OPERACIONAL.test(String(x.ocorrencia).trim()));
-  return `<h2>Ocorrências das limpezas <span class="peq">· ${l.length} registradas pela recepção</span></h2>
-    <div class="cx">${l.slice(0, 15).map(x => `<div class="linha"><span class="d">${dataBR(x.dia)}</span><div>${esc(x.ocorrencia)} <span class="peq">· ${esc(x.empresa || '')}${x.por ? ' · ' + esc(x.por) : ''}</span></div></div>`).join('') || '<span class="peq">Nenhuma ocorrência de manutenção registrada nas limpezas.</span>'}${l.length > 15 ? `<div class="peq">Mostrando as 15 mais recentes de ${l.length}. As demais estão na aba Manutenção.</div>` : ''}</div>`;
+  const l = D.ocorr.filter(x => x.listing_id === a.listing_id && ehManut(x));
+  const ab = l.filter(x => !FECHADO(stManut(x))).length;
+  return `<h2>Manutenção <span class="peq">· ${ab} em aberto de ${l.length} ocorrências das limpezas</span></h2>
+    ${l.length ? `<div class="tw"><table><thead><tr><th>Data</th><th>Ocorrência</th><th>Situação</th><th>Observações, orçamento, fotos</th></tr></thead><tbody>
+    ${l.slice(0, 15).map(x => `<tr><td style="white-space:nowrap">${dataBR(x.dia)}</td><td>${esc(x.ocorrencia)}<div class="peq">${esc(x.empresa || '')}${x.por ? ' · ' + esc(x.por) : ''}</div></td>${manutCtl(x)}</tr>`).join('')}
+    </tbody></table></div>${l.length > 15 ? `<div class="peq">Mostrando as 15 mais recentes de ${l.length}. As demais estão na aba Manutenção.</div>` : ''}` : '<div class="cx peq">Nenhuma ocorrência de manutenção registrada nas limpezas.</div>'}`;
 }
 function fichaLinks(cod) {
   return `<h2>Links dos anúncios</h2>
     <form class="cx" id="formLink" data-cod="${esc(cod)}"><div class="grade"><label class="campo">Canal<select name="canal">${CANAIS.map(c => `<option>${c}</option>`).join('')}</select></label>
       <label class="campo" style="grid-column:span 2">Endereço (https://…)<input type="url" name="url" required placeholder="https://"></label></div>
       <button class="btn" style="margin-top:10px">Salvar link</button>
-      <div class="peq" style="margin-top:6px">${linksDe(cod).length ? 'Cadastrados: ' + linksDe(cod).map(l => esc(l.canal) + (l.origem === 'manual' ? ' (manual)' : '')).join(', ') + '. ' : 'Nenhum link cadastrado. '}Airbnb abre o anúncio do apartamento; Booking e Expedia abrem a página do prédio. Salvar um canal que já existe substitui o endereço.</div></form>`;
+      <div class="peq" style="margin-top:6px">${linksDe(cod).length ? 'Cadastrados: ' + linksDe(cod).map(l => esc(l.canal) + (l.origem === 'manual' ? ' (manual)' : '')).join(', ') + '. ' : 'Nenhum link cadastrado. '}Airbnb abre o anúncio do apartamento; Booking e Expedia abrem a página do prédio. Salvar um canal que já existe substitui o endereço.</div>
+      <div class="grade" style="margin-top:12px"><label class="campo">Anúncio pai (este apartamento é filho de…)<select data-pai="${esc(cod)}"><option value="">nenhum</option>${D.aptos.filter(a => a.codigo !== cod).map(a => `<option value="${esc(a.codigo)}"${(paiDe(cod) || {}).codigo === a.codigo ? ' selected' : ''}>${esc(a.nome)}</option>`).join('')}</select></label>
+      ${paiDe(cod) && !paiDe(cod).confirmado ? `<div class="campo">Pai sugerido, ainda não confirmado<button class="btn" type="button" data-confpai="${esc(cod)}">Confirmar ${esc(paiDe(cod).nome)} como pai</button></div>` : ''}</div>
+      <div class="peq" style="margin-top:6px">Um anúncio filho mostra também os links do pai, em todos os canais.</div></form>`;
 }
 function vRodadas() {
   $('main').innerHTML = '<h2>Rodadas de auditoria</h2>' + D.rodadas.slice().reverse().map(r => `<div class="cx"><b>${dataBR(r.data)} · ${esc(r.tipo)}</b> <span class="peq">· ${esc(r.responsavel || '')}</span>
@@ -447,6 +516,12 @@ function vRodadas() {
     <div><div class="peq">Não verificado</div>${esc(r.nao_verificado || '—')}</div><div><div class="peq">Decisões</div>${esc(r.decisoes || '—')}</div></div></div>`).join('');
 }
 
+function decLista() {
+  const nomes = Object.fromEntries(D.aptos.map(a => [a.codigo, a.nome]));
+  const b = F.dec.trim().toLowerCase();
+  const l = D.decisoes.slice().reverse().filter(d => !b || [d.assunto, d.texto, d.predio, nomes[d.codigo], d.registrado_por, dataBR(d.data)].join(' ').toLowerCase().includes(b));
+  return `<div class="peq" style="margin-bottom:6px">${l.length} de ${D.decisoes.length} registros</div>` + (l.map(d => `<div class="linha"><span class="d">${dataBR(d.data)}</span><div><b>${esc(d.assunto)}</b>${d.codigo && nomes[d.codigo] ? ` <a href="#" data-apto="${esc(d.codigo)}" class="peq">· ${esc(nomes[d.codigo])}</a>` : ''}${d.predio ? ' <span class="peq">· ' + esc(d.predio) + '</span>' : ''}<div style="white-space:pre-line">${esc(d.texto)}</div><div class="peq">${esc(d.registrado_por || '')}</div></div></div>`).join('') || '<span class="peq">Nada encontrado.</span>');
+}
 function vDecisoes() {
   $('main').innerHTML = `<h2>Registrar decisão</h2><form class="cx" id="formDecisao"><div class="grade">
     <label class="campo">Data<input type="date" name="data" value="${hojeSP()}" required></label>
@@ -454,7 +529,9 @@ function vDecisoes() {
     <label class="campo">Prédio (opcional)<select name="predio">${opt(predios(), '', '—')}</select></label></div>
     <label class="campo" style="margin-top:10px">Decisão<textarea name="texto" rows="2" required></textarea></label>
     <button class="btn pri" style="margin-top:10px">Registrar</button></form>
-    <h2>Decisões da gestão</h2><div class="cx">${D.decisoes.slice().reverse().map(d => `<div class="linha"><span class="d">${dataBR(d.data)}</span><div><b>${esc(d.assunto)}</b>${d.predio ? ' <span class="peq">· ' + esc(d.predio) + '</span>' : ''}<div>${esc(d.texto)}</div><div class="peq">${esc(d.registrado_por || '')}</div></div></div>`).join('') || '<span class="peq">Nenhuma decisão registrada.</span>'}</div>`;
+    <h2>Decisões e observações</h2>
+    <div class="filtros"><input id="fBuscaDec" placeholder="Pesquisar por assunto, texto, apartamento, prédio, data ou autor" value="${esc(F.dec)}" style="flex:1;min-width:260px"></div>
+    <div class="cx" id="decLista">${decLista()}</div>`;
 }
 
 function vOnb() {
@@ -567,9 +644,10 @@ async function abrirFicha(cod) {
     <h2>Apontamentos (${ap.filter(x => !FECHADO(x.status)).length} em aberto de ${ap.length})</h2>
     <div class="tw"><table><thead><tr><th>Prior.</th><th>Área</th><th>Problema</th><th>Status</th></tr></thead><tbody>
     ${ap.map(x => { const h = hist.filter(y => y.apontamento_id === x.id); return `<tr><td><select data-prio="${x.id}">${opt(PRIOS, x.prioridade)}</select></td><td>${esc(x.area)}</td>
-      <td>${esc(x.problema)}${x.evidencia ? '<div class="peq">' + esc(x.evidencia) + '</div>' : ''}${h.map(y => `<div class="peq">${dataBR(y.em)} · ${esc(y.campo)}: ${esc(y.de)} → ${esc(y.para)} · ${esc(y.registrado_por || '')}</div>`).join('')}</td>
+      <td>${esc(x.problema)}${x.evidencia ? '<div class="peq">' + esc(x.evidencia) + '</div>' : ''}${h.map(y => `<div class="peq">${dataBR(y.em)} · ${esc(y.campo)}: ${esc(y.de)} → ${esc(y.para)} · ${esc(y.registrado_por || '')}</div>`).join('')}${D.decisoes.filter(d => d.apontamento_id === x.id).map(d => `<div class="peq">${dataBR(d.data)} · observação: ${esc(String(d.texto).split('\n')[0])} · ${esc(d.registrado_por || '')}</div>`).join('')}</td>
       <td><select data-status="${x.id}">${opt(STATUS, x.status)}</select></td></tr>`; }).join('') || '<tr><td colspan="4" class="peq">Nenhum apontamento.</td></tr>'}
     </tbody></table></div>
+    <details><summary class="btn" style="display:inline-block;margin-top:10px">Nova pendência identificada na revisão</summary>${formApont(cod)}</details>
 
     ${fichaManut(a)}
 
@@ -602,12 +680,19 @@ $('fichaFechar').addEventListener('click', () => $('ficha').close());
 $('ficha').addEventListener('close', () => { if (pendenteRedesenho) { pendenteRedesenho = false; desenhar(); } });
 
 /* ---------------- ações ---------------- */
-async function mudarApont(id, campo, valor, el) {
+async function mudarApont(id, campo, valor, el, obs) {
   const x = D.apont.find(y => y.id === id); if (!x) return;
   const antes = x[campo];
   const { error } = await sb.from('aud_apontamentos').update({ [campo]: valor }).eq('id', id);
   if (error) { avisar('Não foi possível salvar: ' + error.message); el.value = antes; return; }
   x[campo] = valor;
+  if (obs) {
+    const ap = D.aptos.find(a => a.codigo === x.codigo);
+    const d = await sb.from('aud_decisoes').insert({ data: hojeSP(), assunto: ('Apontamento: ' + antes + ' → ' + valor + (ap ? ' · ' + ap.nome : '')).slice(0, 120),
+      texto: obs + '\n[' + x.area + '] ' + x.problema, codigo: x.codigo || null, predio: x.predio || (ap && ap.predio) || null, apontamento_id: id }).select();
+    if (d.error) avisar('O status mudou, mas a observação não foi gravada: ' + d.error.message);
+    else if (d.data && d.data[0]) D.decisoes.push(d.data[0]);
+  }
   const v = await sb.from('aud_v_apartamentos').select('*').eq('codigo', x.codigo);
   if (v.data && v.data[0]) { const i = D.aptos.findIndex(a => a.codigo === x.codigo); if (i >= 0) D.aptos[i] = v.data[0]; }
   avisar('Salvo: ' + campo + ' → ' + valor);
@@ -617,6 +702,11 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'fInv') { F.inv = t.value; return desenhar(); }
   if (t.id === 'fManut') { F.manut = t.value; return desenhar(); }
+  if (t.id === 'fManutSt') { F.manutSt = t.value; return desenhar(); }
+  if (t.dataset.manut) return salvarManut(t.dataset.manut, { status: t.value }, t);
+  if (t.dataset.manutobs) return salvarManut(t.dataset.manutobs, { observacao: t.value.trim() || null }, t);
+  if (t.dataset.manutlink) { const u = t.value.trim(); if (u && !/^https:\/\/\S+$/.test(u)) { avisar('O link precisa começar com https://'); return; } return salvarManut(t.dataset.manutlink, { link: u || null }, t); }
+  if (t.dataset.pai) return salvarPai(t.dataset.pai, t.value || null);
   if (t.dataset.padrao) return (async () => {
     const campo = t.dataset.campo, valor = campo === 'ativo' ? t.checked : campo === 'quantidade' ? Number(t.value) : t.value;
     if (campo === 'quantidade' && (!Number.isInteger(valor) || valor < 1)) { avisar('A quantidade precisa ser um número inteiro a partir de 1.'); return carregar(); }
@@ -635,7 +725,13 @@ document.addEventListener('change', e => {
     p.ids_stays = ids; t.disabled = true;
     avisar('Vinculado a "' + p.nome + '". Vale a partir da próxima leitura.');
   })();
-  if (t.dataset.status) return mudarApont(Number(t.dataset.status), 'status', t.value, t);
+  if (t.dataset.status) return (async () => {
+    const id = Number(t.dataset.status), x = D.apont.find(y => y.id === id); if (!x) return;
+    const ap = D.aptos.find(a => a.codigo === x.codigo);
+    const obs = await pedirObs('Status: ' + x.status + ' → ' + t.value, (ap ? ap.nome + ' · ' : '') + String(x.problema).slice(0, 160));
+    if (obs === null) { t.value = x.status; return; }
+    await mudarApont(id, 'status', t.value, t, obs);
+  })();
   if (t.dataset.prio) return mudarApont(Number(t.dataset.prio), 'prioridade', t.value, t);
   if (t.dataset.texto) return sb.from('aud_textos').update({ situacao: t.value }).eq('id', Number(t.dataset.texto)).then(({ error }) => avisar(error ? 'Não foi possível salvar: ' + error.message : 'Situação do texto: ' + t.value));
   if (t.dataset.etapa) return (async () => {
@@ -650,6 +746,7 @@ document.addEventListener('change', e => {
 });
 let tBusca;
 document.addEventListener('input', e => {
+  if (e.target.id === 'fBuscaDec') { F.dec = e.target.value; const c = $('decLista'); if (c) c.innerHTML = decLista(); return; }
   if (e.target.id !== 'fBusca') return;
   F.busca = e.target.value; clearTimeout(tBusca);
   tBusca = setTimeout(() => { desenhar(); const i = $('fBusca'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 250);
@@ -657,7 +754,7 @@ document.addEventListener('input', e => {
 function abrirFichaSeguro(cod) { return abrirFicha(cod).catch(e => { $('fichaCorpo').innerHTML = '<div class="erro">Não foi possível montar a ficha: ' + esc(e.message) + '</div>'; }); }
 document.addEventListener('click', async e => {
   const apto = e.target.closest('[data-apto]');
-  if (apto && !e.target.closest('select, a')) { e.preventDefault(); return abrirFichaSeguro(apto.dataset.apto); }
+  if (apto && !e.target.closest('select, a, input, textarea, button, label')) { e.preventDefault(); return abrirFichaSeguro(apto.dataset.apto); }
   const th = e.target.closest('th[data-ord]');
   if (th) { if (F.ord === th.dataset.ord) F.dir = -F.dir; else { F.ord = th.dataset.ord; F.dir = ['nome', 'predio', 'prazo'].includes(F.ord) ? 1 : -1; } return desenhar(); }
   const pr = e.target.closest('tr[data-predio]');
@@ -668,9 +765,12 @@ document.addEventListener('click', async e => {
     if (v === 'aptos') { F.venc = f; F.ord = f === 'p0' ? 'p0' : 'prazo'; F.dir = f === 'p0' ? -1 : 1; }
     if (v === 'apont') { F.status = f; F.area = ''; F.prio = ''; }
     if (v === 'inv') F.inv = f || '';
+    if (v === 'manut') { F.manut = 'manut'; F.manutSt = 'abertas'; }
     return desenhar();
   }
   if (e.target.id === 'importarBtn') return importar();
+  const cp = e.target.closest('[data-confpai]');
+  if (cp) { const p = paiDe(cp.dataset.confpai); if (p) return salvarPai(cp.dataset.confpai, p.codigo); }
   const pre = e.target.closest('[data-preencher]');
   if (pre) { for (const i of pre.closest('form').querySelectorAll('input[type=number]')) if (i.value === '') i.value = i.dataset.esp; return; }
   const c = e.target.closest('[data-concluir]');
@@ -682,6 +782,12 @@ document.addEventListener('click', async e => {
     await carregar();
   }
 });
+async function salvarPai(cod, pai) {
+  const { error } = await sb.from('aud_anuncio_pai').upsert({ codigo: cod, pai_codigo: pai, confirmado: true, origem: 'painel', atualizado_em: new Date().toISOString() }, { onConflict: 'codigo' });
+  if (error) { avisar('Não foi possível salvar: ' + error.message); return; }
+  avisar(pai ? 'Anúncio pai salvo.' : 'Anúncio pai removido.');
+  await carregar(); abrirFichaSeguro(cod);
+}
 async function salvarOnb(form) {
   const f = new FormData(form), b = v => v === 'true' ? true : v === 'false' ? false : null, t = v => (v || '').trim() || null;
   const { error } = await sb.from('aud_onboarding').update({
@@ -693,7 +799,7 @@ async function salvarOnb(form) {
 }
 document.addEventListener('submit', async e => {
   const form = e.target;
-  if (form.id === 'formSenha') return;
+  if (form.id === 'formSenha' || form.id === 'formObs') return;
   e.preventDefault();
   if (form.dataset.onb) { if (await salvarOnb(form)) { avisar('Ficha salva.'); await carregar(); } return; }
   if (form.id === 'formDecisao') {
@@ -701,6 +807,16 @@ document.addEventListener('submit', async e => {
     const { error } = await sb.from('aud_decisoes').insert({ data: f.get('data'), assunto: f.get('assunto').trim(), texto: f.get('texto').trim(), predio: f.get('predio') || null });
     avisar(error ? 'Não foi possível registrar: ' + error.message : 'Decisão registrada.');
     if (!error) await carregar();
+    return;
+  }
+  if (form.id === 'formApont') {
+    const f = new FormData(form), cod = form.dataset.cod || f.get('codigo'), a = D.aptos.find(x => x.codigo === cod);
+    const problema = (f.get('problema') || '').trim();
+    if (!a || !problema) { avisar('Escolha o apartamento e descreva a pendência.'); return; }
+    const { error } = await sb.from('aud_apontamentos').insert({ codigo: cod, predio: a.predio, area: f.get('area'), prioridade: f.get('prioridade'), problema, evidencia: (f.get('evidencia') || '').trim() || null, status: 'Aberto', verificado_em: hojeSP() });
+    if (error) { avisar('Não foi possível adicionar: ' + error.message); return; }
+    avisar('Pendência adicionada em ' + a.nome + '.');
+    await carregar(); if (form.dataset.cod) abrirFichaSeguro(cod);
     return;
   }
   if (form.id === 'formLink') {
