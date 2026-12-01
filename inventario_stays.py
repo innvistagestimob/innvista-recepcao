@@ -27,10 +27,10 @@ import time
 from datetime import datetime
 
 from sync_stays import (HTTP, STAYS, STAYS_AUTH, SB, SB_HEAD, TZ, TEMPO_LIMITE,
-                        PAUSA_PAGINA, gravar, log)
-from inventario_regras import comparar, proximo
+                        PAUSA_PAGINA, gravar, log, stays_listings)
+from inventario_regras import comparar, proximo, links_de
 
-VERSAO = "v1.1"
+VERSAO = "v1.2"
 CABECALHO_STAYS = {"Authorization": STAYS_AUTH, "Accept": "application/json"}
 # Acima disto de apartamentos sem leitura, a rodada é dada como falha.
 LIMITE_DE_FALHAS = 0.2
@@ -84,6 +84,36 @@ def inventario_do_imovel(listing_id: str) -> list:
     for c in comodos:
         linhas += c.get("inventory") or []
     return linhas
+
+
+def passo_links(codigos: set) -> int:
+    """
+    Links dos anúncios (Airbnb, Booking, Expedia) em aud_links.
+
+    Só INSERE o que falta (ignore-duplicates): um link corrigido à mão no
+    painel nunca é sobrescrito. Nunca derruba a rotina de inventário.
+    """
+    try:
+        linhas = []
+        for l in stays_listings("active"):
+            cod = l.get("id")
+            if cod not in codigos:
+                continue
+            for canal, url in links_de(l.get("otaChannels")):
+                linhas.append({"codigo": cod, "canal": canal, "url": url,
+                               "origem": "stays", "registrado_por": "inventario_stays"})
+        if linhas:
+            r = HTTP.post(f"{SB}/rest/v1/aud_links",
+                          headers={**SB_HEAD, "Prefer": "resolution=ignore-duplicates,return=minimal"},
+                          params={"on_conflict": "codigo,canal"},
+                          data=json.dumps(linhas), timeout=TEMPO_LIMITE)
+            if r.status_code >= 300:
+                raise RuntimeError(f"aud_links: HTTP {r.status_code} — {r.text[:300]}")
+        log(f"links: {len(linhas)} links de anúncio vistos na Stays")
+        return len(linhas)
+    except Exception as e:
+        log(f"⚠️ links ignorados nesta rodada: {type(e).__name__}: {e}")
+        return 0
 
 
 def main() -> int:
@@ -161,6 +191,7 @@ def main() -> int:
         return 1
     if falhas:
         log("sem leitura: " + ", ".join(falhas))
+    passo_links({a["codigo"] for a in aptos})
     return 1 if len(falhas) > len(aptos) * LIMITE_DE_FALHAS else 0
 
 

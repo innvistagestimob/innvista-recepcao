@@ -126,3 +126,26 @@ def proximo(antigo: dict | None, situacao: str, agora: str) -> dict:
                 "resolvida_em": agora}
     return {"pendencia": velha, "aberta_em": antigo.get("aberta_em"),
             "resolvida_em": antigo.get("resolvida_em")}
+
+
+def links_de(canais) -> list:
+    """
+    Links públicos dos anúncios a partir dos ids que a Stays guarda
+    (otaChannels). Airbnb é por apartamento; Booking e Expedia abrem a
+    página do prédio, que é como esses canais organizam as unidades.
+    Só aceita id numérico, para nada estranho ir parar numa URL.
+    """
+    def num(v):
+        v = str(v or "").strip()
+        return v if v.isdigit() else None
+    saida = []
+    for c in canais or []:
+        nome = c.get("name")
+        if nome == "Airbnb" and num(c.get("listingId")):
+            saida.append(("Airbnb", f"https://www.airbnb.com.br/rooms/{num(c.get('listingId'))}"))
+        elif nome == "Bookingcom" and num(c.get("propertyId")):
+            saida.append(("Booking", "https://www.booking.com/searchresults.pt-br.html?dest_type=hotel&dest_id="
+                          + num(c.get("propertyId"))))
+        elif nome == "Expedia" and num(c.get("propertyId")):
+            saida.append(("Expedia", f"https://www.expedia.com.br/h{num(c.get('propertyId'))}.Hotel-Information"))
+    return saida

@@ -3,7 +3,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from inventario_regras import comparar, proximo, nota_segura, esperado_de  # noqa: E402
+from inventario_regras import comparar, proximo, nota_segura, esperado_de, links_de  # noqa: E402
 
 PAD = [
     {"id": 1, "nome": "colher", "ids_stays": ["c1"], "regra": "por_hospede", "quantidade": 1},
@@ -108,6 +108,21 @@ class Proximo(unittest.TestCase):
     def test_sem_pendencia_continua_sem(self):
         self.assertEqual(proximo(None, "ok", "T1")["pendencia"], "nenhuma")
         self.assertEqual(proximo({"pendencia": "nenhuma"}, "ok", "T1")["pendencia"], "nenhuma")
+
+
+class Links(unittest.TestCase):
+    def test_monta_os_tres_canais(self):
+        r = dict(links_de([{"name": "Airbnb", "listingId": "985", "hostId": "1"},
+                           {"name": "Bookingcom", "propertyId": "118", "unitId": "11801"},
+                           {"name": "Expedia", "propertyId": 102}, {"name": "Website"}]))
+        self.assertEqual(r["Airbnb"], "https://www.airbnb.com.br/rooms/985")
+        self.assertEqual(r["Booking"], "https://www.booking.com/searchresults.pt-br.html?dest_type=hotel&dest_id=118")
+        self.assertEqual(r["Expedia"], "https://www.expedia.com.br/h102.Hotel-Information")
+        self.assertEqual(len(r), 3)
+
+    def test_id_estranho_fica_de_fora(self):
+        self.assertEqual(links_de([{"name": "Airbnb", "listingId": "12/../x"}, {"name": "Expedia"}]), [])
+        self.assertEqual(links_de(None), [])
 
 
 if __name__ == "__main__":

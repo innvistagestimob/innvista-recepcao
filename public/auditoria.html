@@ -175,7 +175,7 @@ if (typeof supabase === 'undefined') {
 const sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON, {
   auth: { detectSessionInUrl: true, persistSession: true, autoRefreshToken: true }
 });
-const VERSAO = 'auditoria v1.3';
+const VERSAO = 'auditoria v1.4';
 console.log('[auditoria] ' + VERSAO);
 
 const $ = id => document.getElementById(id);
@@ -198,9 +198,9 @@ const maisDias = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.ge
 const moeda = v => v == null ? '—' : 'R$ ' + Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 0 });
 function avisar(msg) { const el = document.createElement('div'); el.className = 'aviso'; el.textContent = msg; ($('ficha').open ? $('ficha') : document.body).appendChild(el); setTimeout(() => el.remove(), 6000); }
 
-const D = { aptos: [], apont: [], val: [], rodadas: [], decisoes: [], onb: [], etapas: [], ind: {}, cards: [], inv: [], padrao: [] };
+const D = { aptos: [], apont: [], val: [], rodadas: [], decisoes: [], onb: [], etapas: [], ind: {}, cards: [], inv: [], padrao: [], links: [], ocorr: [] };
 let view = 'painel', usuario = null;
-const F = { predio: '', venc: '', busca: '', area: '', prio: '', status: 'abertos', ord: 'p0', dir: -1, inv: '' };
+const F = { predio: '', venc: '', busca: '', area: '', prio: '', status: 'abertos', ord: 'p0', dir: -1, inv: '', manut: 'manut' };
 
 /* ---------------- autenticação ---------------- */
 function mostrar(qual) { for (const id of ['login', 'semAcesso', 'app']) $(id).hidden = id !== qual; }
@@ -219,7 +219,7 @@ $('sair').addEventListener('click', sair); $('sair2').addEventListener('click', 
 
 let abrindo = false;
 async function aoMudarSessao(sessao) {
-  if (!sessao) { usuario = null; $('main').innerHTML = ''; for (const k of ['aptos', 'apont', 'val', 'rodadas', 'decisoes', 'onb', 'etapas', 'cards', 'inv', 'padrao']) D[k] = []; D.ind = {}; mostrar('login'); return; }
+  if (!sessao) { usuario = null; $('main').innerHTML = ''; for (const k of ['aptos', 'apont', 'val', 'rodadas', 'decisoes', 'onb', 'etapas', 'cards', 'inv', 'padrao', 'links', 'ocorr']) D[k] = []; D.ind = {}; mostrar('login'); return; }
   if (abrindo || (usuario && usuario.id === sessao.user.id)) return;
   abrindo = true;
   try {
@@ -248,13 +248,24 @@ async function tudo(tabela, ordem, colunas) {
   }
   return saida;
 }
+/* Ocorrências anotadas pela recepção nas limpezas. São lidas direto da tabela
+   da recepção (cleanings), nunca copiadas para as tabelas da auditoria. */
+const OPERACIONAL = /^(extens[aã]o|cancelad[ao]|n[aã]o foi necess[aá]rio|realizad[ao].*)\.?$/i;
+async function ocorrencias() {
+  const { data, error } = await sb.from('cleanings').select('id,dia,listing_id,empresa,status,ocorrencia,por').not('ocorrencia', 'is', null).neq('ocorrencia', '').order('dia', { ascending: false }).limit(1000);
+  if (error) throw new Error('cleanings: ' + error.message);
+  return (data || []).filter(o => String(o.ocorrencia).trim());
+}
+const CANAIS = ['Airbnb', 'Booking', 'Expedia', 'Decolar', 'Site', 'Outro'];
+const linksDe = cod => D.links.filter(l => l.codigo === cod && /^https:\/\//.test(l.url || '')).sort((x, y) => CANAIS.indexOf(x.canal) - CANAIS.indexOf(y.canal));
+const linksHtml = (cod, curto) => linksDe(cod).map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener"${curto ? ` title="${esc(l.canal)}"` : ' class="btn"'}>${esc(curto ? l.canal.slice(0, 1) : l.canal)}</a>`).join(curto ? ' · ' : '');
 async function carregar() {
   $('main').innerHTML = '<p class="peq" style="margin-top:24px">Carregando…</p>';
   try {
-    const [aptos, apont, val, rodadas, decisoes, onb, etapas, ind, cards, inv, padrao] = await Promise.all([
+    const [aptos, apont, val, rodadas, decisoes, onb, etapas, ind, cards, inv, padrao, links, ocorr] = await Promise.all([
       tudo('aud_v_apartamentos', 'nome'), tudo('aud_apontamentos', 'id'), tudo('aud_validacoes', 'id'), tudo('aud_rodadas', 'id'),
-      tudo('aud_decisoes', 'id'), tudo('aud_v_onboarding', 'id'), tudo('aud_onboarding_etapas', 'id'), tudo('aud_indicadores', 'id'), tudo('aud_cards', 'id'), tudo('aud_v_inventario', 'nome'), tudo('aud_inv_padrao', 'ordem')]);
-    Object.assign(D, { aptos, apont, val, rodadas, decisoes, onb, etapas, cards, inv, padrao });
+      tudo('aud_decisoes', 'id'), tudo('aud_v_onboarding', 'id'), tudo('aud_onboarding_etapas', 'id'), tudo('aud_indicadores', 'id'), tudo('aud_cards', 'id'), tudo('aud_v_inventario', 'nome'), tudo('aud_inv_padrao', 'ordem'), tudo('aud_links', 'id'), ocorrencias()]);
+    Object.assign(D, { aptos, apont, val, rodadas, decisoes, onb, etapas, cards, inv, padrao, links, ocorr });
     D.ind = {};
     for (const i of ind) (D.ind[i.codigo] = D.ind[i.codigo] || []).push(i);
     desenhar();
@@ -278,10 +289,11 @@ const TABS = [
   ['onb', 'Onboarding', () => D.onb.filter(o => !o.concluido_em).length],
   ['apont', 'Apontamentos', () => D.apont.filter(x => !FECHADO(x.status) && x.prioridade !== 'Não verificado').length],
   ['inv', 'Inventário', () => D.inv.filter(i => i.abertas > 0 || i.aguardando_validacao > 0).length],
+  ['manut', 'Manutenção', () => D.ocorr.filter(o => !OPERACIONAL.test(String(o.ocorrencia).trim())).length],
   ['rodadas', 'Rodadas', () => D.rodadas.length], ['decisoes', 'Decisões', () => D.decisoes.length], ['importar', 'Importar', () => '']];
 function desenhar() {
   $('tabbar').innerHTML = TABS.map(t => `<button role="tab" data-v="${t[0]}" aria-selected="${t[0] === view}">${t[1]}<span class="n">${t[2]()}</span></button>`).join('');
-  ({ painel: vPainel, aptos: vAptos, onb: vOnb, apont: vApont, inv: vInv, rodadas: vRodadas, decisoes: vDecisoes, importar: vImportar })[view]();
+  ({ painel: vPainel, aptos: vAptos, onb: vOnb, apont: vApont, inv: vInv, manut: vManut, rodadas: vRodadas, decisoes: vDecisoes, importar: vImportar })[view]();
 }
 $('tabbar').addEventListener('click', e => { const b = e.target.closest('[role=tab]'); if (!b) return; view = b.dataset.v; desenhar(); });
 
@@ -323,11 +335,11 @@ function vAptos() {
     <select id="fPredio">${opt(predios(), F.predio, 'Todos os prédios')}</select>
     <select id="fVenc"><option value="">Todos</option><option value="venc"${F.venc === 'venc' ? ' selected' : ''}>Sem validação em dia</option><option value="p0"${F.venc === 'p0' ? ' selected' : ''}>Com P0 aberto</option></select>
     <span class="cont">${l.length} de ${D.aptos.length}</span></div>
-    <div class="tw"><table><thead><tr>${th('nome', 'Apartamento')}${th('predio', 'Prédio')}${th('p0', 'P0', 1)}${th('p1', 'P1', 1)}${th('p2', 'P2', 1)}${th('p3', 'P3', 1)}${th('nota', 'Nota', 1)}<th>Última validação</th>${th('prazo', 'Próxima validação completa')}</tr></thead><tbody>
+    <div class="tw"><table><thead><tr>${th('nome', 'Apartamento')}${th('predio', 'Prédio')}${th('p0', 'P0', 1)}${th('p1', 'P1', 1)}${th('p2', 'P2', 1)}${th('p3', 'P3', 1)}${th('nota', 'Nota', 1)}<th>Anúncios</th><th>Última validação</th>${th('prazo', 'Próxima validação completa')}</tr></thead><tbody>
     ${l.map(a => { const p = prazo(a), n = notaDe(a.codigo); return `<tr class="lk" data-apto="${esc(a.codigo)}"><td>${esc(a.nome)}${a.variante ? ' <span class="pl">' + esc(a.variante) + '</span>' : ''}</td><td>${esc(a.predio)}</td>
       <td class="num">${a.p0 ? '<span class="pl P0">' + a.p0 + '</span>' : ''}</td><td class="num">${a.p1 || ''}</td><td class="num">${a.p2 || ''}</td><td class="num">${a.p3 || ''}</td>
       <td class="num${n != null && n < 4 ? ' crit' : ''}">${n != null ? n.toFixed(2).replace('.', ',') : '—'}</td>
-      <td>${a.ultima_validacao ? dataBR(a.ultima_validacao) + ' · ' + esc(a.ultima_validacao_tipo) : '—'}</td><td class="${p.cls}">${esc(p.txt)}</td></tr>`; }).join('') || '<tr><td colspan="9" class="peq">Nenhum apartamento com esse filtro.</td></tr>'}
+      <td style="white-space:nowrap">${linksHtml(a.codigo, true) || '—'}</td><td>${a.ultima_validacao ? dataBR(a.ultima_validacao) + ' · ' + esc(a.ultima_validacao_tipo) : '—'}</td><td class="${p.cls}">${esc(p.txt)}</td></tr>`; }).join('') || '<tr><td colspan="10" class="peq">Nenhum apartamento com esse filtro.</td></tr>'}
     </tbody></table></div>`;
 }
 
@@ -402,6 +414,32 @@ function fichaInv(cod, itens) {
     ${itens.map(linha).join('')}</tbody></table></div>
     <div class="filtros" style="margin-top:10px"><button class="btn" type="button" data-preencher>Preencher vazios com o esperado</button><button class="btn pri">Registrar conferência</button>
     <span class="peq">Só entram as linhas com quantidade preenchida; a marca ou observação da linha é gravada junto e passa a constar como validada. Um registro de conferência não pode ser editado nem apagado depois.</span></div></form>`;
+}
+const aptoDe = lid => D.aptos.find(a => a.listing_id === lid);
+function vManut() {
+  const o = (v, t) => `<option value="${v}"${F.manut === v ? ' selected' : ''}>${t}</option>`;
+  const lista = D.ocorr.filter(x => F.manut === 'todas' || !OPERACIONAL.test(String(x.ocorrencia).trim()));
+  const porApto = {};
+  for (const x of lista) porApto[x.listing_id] = (porApto[x.listing_id] || 0) + 1;
+  $('main').innerHTML = `<h2>Ocorrências anotadas nas limpezas</h2>
+    <div class="peq">O que a recepção registra no campo de ocorrência de cada limpeza. É só leitura: para corrigir ou acrescentar, use o painel da recepção.</div>
+    <div class="filtros" style="margin-top:12px"><select id="fManut" aria-label="Filtrar">${o('manut', 'Só apontamentos (sem extensão, cancelada, etc.)')}${o('todas', 'Todas as ocorrências')}</select>
+      <span class="cont">${lista.length} ocorrências em ${Object.keys(porApto).length} apartamentos</span></div>
+    <div class="tw"><table><thead><tr><th>Data</th><th>Apartamento</th><th>Prédio</th><th>Ocorrência</th><th>Empresa</th><th>Registrado por</th><th class="num">No apartamento</th></tr></thead><tbody>
+    ${lista.map(x => { const a = aptoDe(x.listing_id); return `<tr${a ? ` data-apto="${esc(a.codigo)}" style="cursor:pointer"` : ''}><td style="white-space:nowrap">${dataBR(x.dia)}</td><td><b>${esc(a ? a.nome : 'fora da auditoria')}</b></td><td>${esc(a ? a.predio : '—')}</td><td>${esc(x.ocorrencia)}</td><td>${esc(x.empresa || '—')}</td><td>${esc(x.por || '—')}</td><td class="num">${porApto[x.listing_id]}</td></tr>`; }).join('') || '<tr><td colspan="7" class="peq">Nenhuma ocorrência registrada.</td></tr>'}
+    </tbody></table></div>`;
+}
+function fichaManut(a) {
+  const l = D.ocorr.filter(x => x.listing_id === a.listing_id && !OPERACIONAL.test(String(x.ocorrencia).trim()));
+  return `<h2>Ocorrências das limpezas <span class="peq">· ${l.length} registradas pela recepção</span></h2>
+    <div class="cx">${l.slice(0, 15).map(x => `<div class="linha"><span class="d">${dataBR(x.dia)}</span><div>${esc(x.ocorrencia)} <span class="peq">· ${esc(x.empresa || '')}${x.por ? ' · ' + esc(x.por) : ''}</span></div></div>`).join('') || '<span class="peq">Nenhuma ocorrência de manutenção registrada nas limpezas.</span>'}${l.length > 15 ? `<div class="peq">Mostrando as 15 mais recentes de ${l.length}. As demais estão na aba Manutenção.</div>` : ''}</div>`;
+}
+function fichaLinks(cod) {
+  return `<h2>Links dos anúncios</h2>
+    <form class="cx" id="formLink" data-cod="${esc(cod)}"><div class="grade"><label class="campo">Canal<select name="canal">${CANAIS.map(c => `<option>${c}</option>`).join('')}</select></label>
+      <label class="campo" style="grid-column:span 2">Endereço (https://…)<input type="url" name="url" required placeholder="https://"></label></div>
+      <button class="btn" style="margin-top:10px">Salvar link</button>
+      <div class="peq" style="margin-top:6px">${linksDe(cod).length ? 'Cadastrados: ' + linksDe(cod).map(l => esc(l.canal) + (l.origem === 'manual' ? ' (manual)' : '')).join(', ') + '. ' : 'Nenhum link cadastrado. '}Airbnb abre o anúncio do apartamento; Booking e Expedia abrem a página do prédio. Salvar um canal que já existe substitui o endereço.</div></form>`;
 }
 function vRodadas() {
   $('main').innerHTML = '<h2>Rodadas de auditoria</h2>' + D.rodadas.slice().reverse().map(r => `<div class="cx"><b>${dataBR(r.data)} · ${esc(r.tipo)}</b> <span class="peq">· ${esc(r.responsavel || '')}</span>
@@ -511,7 +549,7 @@ async function abrirFicha(cod) {
   const pct = v => v == null ? '—' : String(v).replace('.', ',') + (String(v).includes('%') ? '' : '%');
   $('fichaCorpo').innerHTML = `
     <div class="filtros" style="margin-top:14px"><span class="pl">${esc(a.codigo)}</span>${a.variante ? '<span class="pl">' + esc(a.variante) + '</span>' : ''}<span class="peq">${esc(a.tipo || '')} · até ${esc(a.capacidade ?? '?')} hóspedes</span>
-      ${card ? `<a class="btn" href="${esc(card.url)}" target="_blank" rel="noopener">Card no Trello</a>` : ''}
+      ${card ? `<a class="btn" href="${esc(card.url)}" target="_blank" rel="noopener">Card no Trello</a>` : ''}${linksHtml(cod, false)}
       <span class="cont ${p.cls}">Validação completa: ${esc(p.txt)}</span></div>
 
     <h2>Indicadores por rodada</h2>
@@ -533,7 +571,11 @@ async function abrirFicha(cod) {
       <td><select data-status="${x.id}">${opt(STATUS, x.status)}</select></td></tr>`; }).join('') || '<tr><td colspan="4" class="peq">Nenhum apontamento.</td></tr>'}
     </tbody></table></div>
 
+    ${fichaManut(a)}
+
     ${fichaInv(cod, iv.data || [])}
+
+    ${fichaLinks(cod)}
 
     <h2>Registrar validação</h2>
     <form class="cx" id="formVal" data-cod="${esc(cod)}">
@@ -574,6 +616,7 @@ async function mudarApont(id, campo, valor, el) {
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'fInv') { F.inv = t.value; return desenhar(); }
+  if (t.id === 'fManut') { F.manut = t.value; return desenhar(); }
   if (t.dataset.padrao) return (async () => {
     const campo = t.dataset.campo, valor = campo === 'ativo' ? t.checked : campo === 'quantidade' ? Number(t.value) : t.value;
     if (campo === 'quantidade' && (!Number.isInteger(valor) || valor < 1)) { avisar('A quantidade precisa ser um número inteiro a partir de 1.'); return carregar(); }
@@ -614,7 +657,7 @@ document.addEventListener('input', e => {
 function abrirFichaSeguro(cod) { return abrirFicha(cod).catch(e => { $('fichaCorpo').innerHTML = '<div class="erro">Não foi possível montar a ficha: ' + esc(e.message) + '</div>'; }); }
 document.addEventListener('click', async e => {
   const apto = e.target.closest('[data-apto]');
-  if (apto && !e.target.closest('select')) { e.preventDefault(); return abrirFichaSeguro(apto.dataset.apto); }
+  if (apto && !e.target.closest('select, a')) { e.preventDefault(); return abrirFichaSeguro(apto.dataset.apto); }
   const th = e.target.closest('th[data-ord]');
   if (th) { if (F.ord === th.dataset.ord) F.dir = -F.dir; else { F.ord = th.dataset.ord; F.dir = ['nome', 'predio', 'prazo'].includes(F.ord) ? 1 : -1; } return desenhar(); }
   const pr = e.target.closest('tr[data-predio]');
@@ -658,6 +701,15 @@ document.addEventListener('submit', async e => {
     const { error } = await sb.from('aud_decisoes').insert({ data: f.get('data'), assunto: f.get('assunto').trim(), texto: f.get('texto').trim(), predio: f.get('predio') || null });
     avisar(error ? 'Não foi possível registrar: ' + error.message : 'Decisão registrada.');
     if (!error) await carregar();
+    return;
+  }
+  if (form.id === 'formLink') {
+    const f = new FormData(form), cod = form.dataset.cod, url = (f.get('url') || '').trim();
+    if (!/^https:\/\/\S+$/.test(url)) { avisar('O endereço precisa começar com https://'); return; }
+    const { error } = await sb.from('aud_links').upsert({ codigo: cod, canal: f.get('canal'), url, origem: 'manual', atualizado_em: new Date().toISOString() }, { onConflict: 'codigo,canal' });
+    if (error) { avisar('Não foi possível salvar: ' + error.message); return; }
+    avisar('Link salvo.');
+    await carregar(); abrirFichaSeguro(cod);
     return;
   }
   if (form.id === 'formPadrao') {
