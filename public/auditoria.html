@@ -178,7 +178,7 @@ if (typeof supabase === 'undefined') {
 const sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON, {
   auth: { detectSessionInUrl: true, persistSession: true, autoRefreshToken: true }
 });
-const VERSAO = 'auditoria v1.5';
+const VERSAO = 'auditoria v1.5.1';
 console.log('[auditoria] ' + VERSAO);
 
 const $ = id => document.getElementById(id);
@@ -754,7 +754,8 @@ document.addEventListener('input', e => {
 function abrirFichaSeguro(cod) { return abrirFicha(cod).catch(e => { $('fichaCorpo').innerHTML = '<div class="erro">Não foi possível montar a ficha: ' + esc(e.message) + '</div>'; }); }
 document.addEventListener('click', async e => {
   const apto = e.target.closest('[data-apto]');
-  if (apto && !e.target.closest('select, a, input, textarea, button, label')) { e.preventDefault(); return abrirFichaSeguro(apto.dataset.apto); }
+  const dentro = e.target.closest('select, a, input, textarea, button, label');
+  if (apto && (!dentro || dentro === apto)) { e.preventDefault(); return abrirFichaSeguro(apto.dataset.apto); }
   const th = e.target.closest('th[data-ord]');
   if (th) { if (F.ord === th.dataset.ord) F.dir = -F.dir; else { F.ord = th.dataset.ord; F.dir = ['nome', 'predio', 'prazo'].includes(F.ord) ? 1 : -1; } return desenhar(); }
   const pr = e.target.closest('tr[data-predio]');
