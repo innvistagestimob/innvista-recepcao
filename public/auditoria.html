@@ -178,7 +178,7 @@ if (typeof supabase === 'undefined') {
 const sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON, {
   auth: { detectSessionInUrl: true, persistSession: true, autoRefreshToken: true }
 });
-const VERSAO = 'auditoria v1.5.1';
+const VERSAO = 'auditoria v1.6.0';
 console.log('[auditoria] ' + VERSAO);
 
 const $ = id => document.getElementById(id);
@@ -277,9 +277,12 @@ function linksHtml(cod, curto) {
     + (pai ? `<span class="peq">Pai (${esc(pai.nome)}${pai.confirmado ? '' : ', a confirmar'}):</span>` + (doPai.map(l => a(l, l.canal, l.canal + ' do anúncio pai')).join('') || '<span class="peq">sem links cadastrados</span>') : '');
 }
 /* Acompanhamento das ocorrências de limpeza (aud_manutencoes): uma linha por ocorrência. */
-const manutDe = id => D.manut.find(m => Number(m.cleaning_id) === Number(id)) || {};
+/* Linhas que nascem de avaliações de hóspedes (origem = 'avaliacao') entram na mesma lista com id 'a<id>'. */
+const ehAval = id => /^a\d+$/.test(String(id));
+const manutDe = id => (ehAval(id) ? D.manut.find(m => 'a' + m.id === String(id)) : D.manut.find(m => m.cleaning_id != null && Number(m.cleaning_id) === Number(id))) || {};
 const stManut = x => manutDe(x.id).status || 'Aberto';
-const ehManut = x => !OPERACIONAL.test(String(x.ocorrencia).trim());
+const ehManut = x => x.aval || !OPERACIONAL.test(String(x.ocorrencia).trim());
+const ocorrDeAval = (manut, aptos) => manut.filter(m => m.origem === 'avaliacao').map(m => ({ id: 'a' + m.id, aval: true, dia: m.dia, listing_id: (aptos.find(a => a.codigo === m.codigo) || {}).listing_id || null, predio: m.predio, empresa: 'Avaliação ' + (m.canal || ''), ocorrencia: m.descricao, por: null }));
 function manutCtl(x) {
   const m = manutDe(x.id);
   return `<td><select data-manut="${x.id}" aria-label="Situação da manutenção">${opt(STATUS, m.status || 'Aberto')}</select></td>
@@ -288,11 +291,14 @@ function manutCtl(x) {
     <div class="peq">${/^https:\/\//.test(m.link || '') ? `<a href="${esc(m.link)}" target="_blank" rel="noopener">abrir link</a> · ` : ''}${m.atualizado_em ? 'atualizado em ' + dataBR(m.atualizado_em) + ' · ' + esc(m.registrado_por || '') : 'sem acompanhamento ainda'}</div></td>`;
 }
 async function salvarManut(id, campos, el) {
-  const x = D.ocorr.find(o => Number(o.id) === Number(id)); if (!x) return;
+  const x = D.ocorr.find(o => String(o.id) === String(id)); if (!x) return;
   const a = aptoDe(x.listing_id);
-  const { data, error } = await sb.from('aud_manutencoes').upsert({ cleaning_id: Number(id), codigo: a ? a.codigo : null, ...campos, atualizado_em: new Date().toISOString() }, { onConflict: 'cleaning_id' }).select();
+  const agora = new Date().toISOString();
+  const { data, error } = x.aval
+    ? await sb.from('aud_manutencoes').update({ ...campos, atualizado_em: agora }).eq('id', Number(String(id).slice(1))).select()
+    : await sb.from('aud_manutencoes').upsert({ cleaning_id: Number(id), codigo: a ? a.codigo : null, ...campos, atualizado_em: agora }, { onConflict: 'cleaning_id' }).select();
   if (error) { avisar('Não foi possível salvar: ' + error.message); if (el && 'status' in campos) el.value = stManut(x); return; }
-  const i = D.manut.findIndex(m => Number(m.cleaning_id) === Number(id));
+  const i = x.aval ? D.manut.findIndex(m => 'a' + m.id === String(id)) : D.manut.findIndex(m => m.cleaning_id != null && Number(m.cleaning_id) === Number(id));
   if (data && data[0]) { if (i >= 0) D.manut[i] = data[0]; else D.manut.push(data[0]); }
   avisar('Manutenção salva.');
   if ('status' in campos) { if (!$('ficha').open) desenhar(); else pendenteRedesenho = true; }
@@ -324,7 +330,8 @@ async function carregar() {
     const [aptos, apont, val, rodadas, decisoes, onb, etapas, ind, cards, inv, padrao, links, ocorr, manut, pais] = await Promise.all([
       tudo('aud_v_apartamentos', 'nome'), tudo('aud_apontamentos', 'id'), tudo('aud_validacoes', 'id'), tudo('aud_rodadas', 'id'),
       tudo('aud_decisoes', 'id'), tudo('aud_v_onboarding', 'id'), tudo('aud_onboarding_etapas', 'id'), tudo('aud_indicadores', 'id'), tudo('aud_cards', 'id'), tudo('aud_v_inventario', 'nome'), tudo('aud_inv_padrao', 'ordem'), tudo('aud_links', 'id'), ocorrencias(), tudo('aud_manutencoes', 'id'), tudo('aud_anuncio_pai', 'codigo')]);
-    Object.assign(D, { aptos, apont, val, rodadas, decisoes, onb, etapas, cards, inv, padrao, links, ocorr, manut, pais });
+    const ocorrTodas = [...ocorrDeAval(manut, aptos), ...ocorr].sort((x, y) => String(y.dia).localeCompare(String(x.dia)));
+    Object.assign(D, { aptos, apont, val, rodadas, decisoes, onb, etapas, cards, inv, padrao, links, ocorr: ocorrTodas, manut, pais });
     D.ind = {};
     for (const i of ind) (D.ind[i.codigo] = D.ind[i.codigo] || []).push(i);
     desenhar();
@@ -483,19 +490,19 @@ function vManut() {
   const lista = base.filter(x => !F.manutSt || (F.manutSt === 'abertas' ? !FECHADO(stManut(x)) : stManut(x) === F.manutSt));
   const porApto = {};
   for (const x of lista) porApto[x.listing_id] = (porApto[x.listing_id] || 0) + 1;
-  $('main').innerHTML = `<h2>Ocorrências anotadas nas limpezas</h2>
-    <div class="peq">O texto da ocorrência vem da recepção e é só leitura aqui. A situação, as observações e o link são da auditoria: salvam sozinhos ao mudar e ficam com data e autor.</div>
+  $('main').innerHTML = `<h2>Ocorrências das limpezas e das avaliações de hóspedes</h2>
+    <div class="peq">O texto da ocorrência vem da recepção (limpezas) ou da avaliação do hóspede (marcada como "Avaliação" e o canal) e é só leitura aqui. A situação, as observações e o link são da auditoria: salvam sozinhos ao mudar e ficam com data e autor.</div>
     <div class="filtros" style="margin-top:12px"><select id="fManut" aria-label="Filtrar">${o('manut', 'Só apontamentos (sem extensão, cancelada, etc.)')}${o('todas', 'Todas as ocorrências')}</select>
       <select id="fManutSt" aria-label="Situação"><option value="">Todas as situações</option><option value="abertas"${F.manutSt === 'abertas' ? ' selected' : ''}>Em aberto</option>${STATUS.map(t => `<option${F.manutSt === t ? ' selected' : ''}>${t}</option>`).join('')}</select>
       <span class="cont">${lista.length} de ${base.length} ocorrências · ${Object.keys(porApto).length} apartamentos</span></div>
     <div class="tw"><table><thead><tr><th>Data</th><th>Apartamento</th><th>Ocorrência</th><th>Situação</th><th>Observações, orçamento, fotos</th></tr></thead><tbody>
-    ${lista.map(x => { const a = aptoDe(x.listing_id); return `<tr${a ? ` data-apto="${esc(a.codigo)}"` : ''}><td style="white-space:nowrap">${dataBR(x.dia)}</td><td${a ? ' style="cursor:pointer"' : ''}><b>${esc(a ? a.nome : 'fora da auditoria')}</b><div class="peq">${esc(a ? a.predio : '—')} · ${porApto[x.listing_id]} no filtro</div></td><td>${esc(x.ocorrencia)}<div class="peq">${esc(x.empresa || '—')}${x.por ? ' · ' + esc(x.por) : ''}</div></td>${manutCtl(x)}</tr>`; }).join('') || '<tr><td colspan="5" class="peq">Nenhuma ocorrência neste filtro.</td></tr>'}
+    ${lista.map(x => { const a = aptoDe(x.listing_id); return `<tr${a ? ` data-apto="${esc(a.codigo)}"` : ''}><td style="white-space:nowrap">${dataBR(x.dia)}</td><td${a ? ' style="cursor:pointer"' : ''}><b>${esc(a ? a.nome : (x.predio ? 'Prédio ' + x.predio : 'fora da auditoria'))}</b><div class="peq">${esc(a ? a.predio : '—')} · ${porApto[x.listing_id]} no filtro</div></td><td>${esc(x.ocorrencia)}<div class="peq">${esc(x.empresa || '—')}${x.por ? ' · ' + esc(x.por) : ''}</div></td>${manutCtl(x)}</tr>`; }).join('') || '<tr><td colspan="5" class="peq">Nenhuma ocorrência neste filtro.</td></tr>'}
     </tbody></table></div>`;
 }
 function fichaManut(a) {
   const l = D.ocorr.filter(x => x.listing_id === a.listing_id && ehManut(x));
   const ab = l.filter(x => !FECHADO(stManut(x))).length;
-  return `<h2>Manutenção <span class="peq">· ${ab} em aberto de ${l.length} ocorrências das limpezas</span></h2>
+  return `<h2>Manutenção <span class="peq">· ${ab} em aberto de ${l.length} ocorrências de limpezas e avaliações</span></h2>
     ${l.length ? `<div class="tw"><table><thead><tr><th>Data</th><th>Ocorrência</th><th>Situação</th><th>Observações, orçamento, fotos</th></tr></thead><tbody>
     ${l.slice(0, 15).map(x => `<tr><td style="white-space:nowrap">${dataBR(x.dia)}</td><td>${esc(x.ocorrencia)}<div class="peq">${esc(x.empresa || '')}${x.por ? ' · ' + esc(x.por) : ''}</div></td>${manutCtl(x)}</tr>`).join('')}
     </tbody></table></div>${l.length > 15 ? `<div class="peq">Mostrando as 15 mais recentes de ${l.length}. As demais estão na aba Manutenção.</div>` : ''}` : '<div class="cx peq">Nenhuma ocorrência de manutenção registrada nas limpezas.</div>'}`;
