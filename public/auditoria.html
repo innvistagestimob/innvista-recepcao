@@ -178,7 +178,7 @@ if (typeof supabase === 'undefined') {
 const sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON, {
   auth: { detectSessionInUrl: true, persistSession: true, autoRefreshToken: true }
 });
-const VERSAO = 'auditoria v1.6.0';
+const VERSAO = 'auditoria v1.7.0';
 console.log('[auditoria] ' + VERSAO);
 
 const $ = id => document.getElementById(id);
@@ -201,9 +201,9 @@ const maisDias = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.ge
 const moeda = v => v == null ? '—' : 'R$ ' + Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 0 });
 function avisar(msg) { const el = document.createElement('div'); el.className = 'aviso'; el.textContent = msg; ($('ficha').open ? $('ficha') : document.body).appendChild(el); setTimeout(() => el.remove(), 6000); }
 
-const D = { aptos: [], apont: [], val: [], rodadas: [], decisoes: [], onb: [], etapas: [], ind: {}, cards: [], inv: [], padrao: [], links: [], ocorr: [], manut: [], pais: [] };
+const D = { aptos: [], apont: [], val: [], rodadas: [], decisoes: [], onb: [], etapas: [], ind: {}, cards: [], inv: [], padrao: [], links: [], ocorr: [], manut: [], pais: [], aval: [], trat: [], avalG: [] };
 let view = 'painel', usuario = null;
-const F = { predio: '', venc: '', busca: '', area: '', prio: '', status: 'abertos', ord: 'p0', dir: -1, inv: '', manut: 'manut', manutSt: 'abertas', dec: '' };
+const F = { predio: '', venc: '', busca: '', area: '', prio: '', status: 'abertos', ord: 'p0', dir: -1, inv: '', manut: 'manut', manutSt: 'abertas', dec: '', avalSt: 'tratar', avalCanal: '', avalPredio: '' };
 
 /* ---------------- autenticação ---------------- */
 function mostrar(qual) { for (const id of ['login', 'semAcesso', 'app']) $(id).hidden = id !== qual; }
@@ -327,11 +327,11 @@ function formApont(cod) {
 async function carregar() {
   $('main').innerHTML = '<p class="peq" style="margin-top:24px">Carregando…</p>';
   try {
-    const [aptos, apont, val, rodadas, decisoes, onb, etapas, ind, cards, inv, padrao, links, ocorr, manut, pais] = await Promise.all([
+    const [aptos, apont, val, rodadas, decisoes, onb, etapas, ind, cards, inv, padrao, links, ocorr, manut, pais, aval, trat] = await Promise.all([
       tudo('aud_v_apartamentos', 'nome'), tudo('aud_apontamentos', 'id'), tudo('aud_validacoes', 'id'), tudo('aud_rodadas', 'id'),
-      tudo('aud_decisoes', 'id'), tudo('aud_v_onboarding', 'id'), tudo('aud_onboarding_etapas', 'id'), tudo('aud_indicadores', 'id'), tudo('aud_cards', 'id'), tudo('aud_v_inventario', 'nome'), tudo('aud_inv_padrao', 'ordem'), tudo('aud_links', 'id'), ocorrencias(), tudo('aud_manutencoes', 'id'), tudo('aud_anuncio_pai', 'codigo')]);
+      tudo('aud_decisoes', 'id'), tudo('aud_v_onboarding', 'id'), tudo('aud_onboarding_etapas', 'id'), tudo('aud_indicadores', 'id'), tudo('aud_cards', 'id'), tudo('aud_v_inventario', 'nome'), tudo('aud_inv_padrao', 'ordem'), tudo('aud_links', 'id'), ocorrencias(), tudo('aud_manutencoes', 'id'), tudo('aud_anuncio_pai', 'codigo'), tudo('aud_avaliacoes', 'id'), tudo('aud_avaliacoes_tratativa', 'grupo')]);
     const ocorrTodas = [...ocorrDeAval(manut, aptos), ...ocorr].sort((x, y) => String(y.dia).localeCompare(String(x.dia)));
-    Object.assign(D, { aptos, apont, val, rodadas, decisoes, onb, etapas, cards, inv, padrao, links, ocorr: ocorrTodas, manut, pais });
+    Object.assign(D, { aptos, apont, val, rodadas, decisoes, onb, etapas, cards, inv, padrao, links, ocorr: ocorrTodas, manut, pais, aval, trat, avalG: gruposAval(aval) });
     D.ind = {};
     for (const i of ind) (D.ind[i.codigo] = D.ind[i.codigo] || []).push(i);
     desenhar();
@@ -349,6 +349,96 @@ function prazo(a) {
 }
 const sugestaoDias = a => (a.p0 > 0 || (notaDe(a.codigo) != null && notaDe(a.codigo) < 4)) ? 30 : 90;
 
+/* ---------------- avaliações de hóspedes ---------------- */
+/* aud_avaliacoes vem da rotina semanal (só leitura aqui). O tratamento fica em
+   aud_avaliacoes_tratativa, uma linha por grupo: Booking e Expedia por prédio
+   (a mesma avaliação repetida em cada apartamento da reserva), Airbnb por apartamento. */
+const AV_STATUS = ['Nova', 'Em tratamento', 'Resolvida', 'Sem ação'];
+const AV_RESP = ['Sem rascunho', 'Rascunho aguardando aprovação', 'Aprovada - publicar', 'Publicada', 'Não responder'];
+const AV_TIPOS = ['Manutenção', 'Limpeza', 'Anúncio/expectativa', 'Ruído', 'Check-in/acesso', 'Atendimento', 'Estrutura do prédio', 'Sem comentário', 'Elogio', 'Outro'];
+const AV_ABERTA = s => s === 'Nova' || s === 'Em tratamento';
+const tratDe = g => D.trat.find(t => t.grupo === g) || {};
+const stAval = g => tratDe(g.grupo).status || 'Nova';
+const manutDaAval = g => D.manut.find(m => m.origem === 'avaliacao' && (g.ids.includes(m.avaliacao_ref) || m.id === tratDe(g.grupo).manut_id));
+function gruposAval(linhas) {
+  const m = new Map();
+  for (const a of linhas) {
+    let g = m.get(a.grupo);
+    if (!g) { g = { ...a, aptos: [], codigos: [], reservas: [], ids: [], sinais: [] }; m.set(a.grupo, g); }
+    const junta = (l, v) => { if (v && !l.includes(v)) l.push(v); };
+    junta(g.aptos, a.apartamento); junta(g.codigos, a.codigo); junta(g.reservas, a.reserva); junta(g.ids, a.id);
+    for (const s of String(a.sinal || '').split('; ')) junta(g.sinais, s);
+  }
+  return [...m.values()].sort((x, y) => String(y.dia).localeCompare(String(x.dia)) || String(x.predio).localeCompare(String(y.predio)));
+}
+const avalNoFiltro = g => {
+  const s = stAval(g), f = F.avalSt;
+  if (F.avalCanal && g.canal !== F.avalCanal) return false;
+  if (F.avalPredio && g.predio !== F.avalPredio) return false;
+  if (f === 'todas') return true;
+  if (!g.sinais.length) return false;
+  return f === 'sinal' || (f === 'tratar' ? AV_ABERTA(s) : s === f);
+};
+function vAval() {
+  const G = D.avalG, lista = G.filter(avalNoFiltro);
+  const comSinal = G.filter(g => g.sinais.length);
+  const o = (v, t, atual) => `<option value="${esc(v)}"${atual === v ? ' selected' : ''}>${esc(t)}</option>`;
+  const predios = [...new Set(comSinal.map(g => g.predio).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const ultima = D.aval.reduce((mx, a) => a.sincronizado_em > mx ? a.sincronizado_em : mx, '');
+  const parte = (rot, txt, cls) => txt ? `<div${cls ? ` class="${cls}"` : ''} style="white-space:pre-wrap;margin-top:4px"><span class="peq">${rot}</span> ${esc(txt)}</div>` : '';
+  const kpi = (n, k, st) => `<button class="kpi" type="button" data-avkpi="${st}"><div class="v">${n}</div><div class="k">${k}</div></button>`;
+  $('main').innerHTML = `<h2>Avaliações de hóspedes</h2>
+    <div class="peq">Lidas na Stays toda segunda às 07:00, de outubro de 2026 em diante. Booking e Expedia aparecem por prédio; Airbnb por apartamento. Só entram na lista de tratamento as avaliações com nota abaixo de 4, comentário negativo, recado privado ou subnota baixa. O texto do hóspede é só leitura; o tratamento salva sozinho ao mudar. A resposta é publicada no canal, não por aqui.</div>
+    <div class="kpis">${kpi(comSinal.filter(g => stAval(g) === 'Nova').length, 'novas para olhar', 'Nova')}${kpi(comSinal.filter(g => stAval(g) === 'Em tratamento').length, 'em tratamento', 'Em tratamento')}${kpi(G.filter(g => tratDe(g.grupo).resposta === 'Rascunho aguardando aprovação').length, 'rascunhos de resposta aguardando aprovação', 'rascunho')}${kpi(G.length, 'avaliações lidas no período', 'todas')}</div>
+    <div class="filtros"><select id="fAvalSt" aria-label="Situação">${o('tratar', 'Para tratar (novas e em tratamento)', F.avalSt)}${AV_STATUS.map(s => o(s, s, F.avalSt)).join('')}${o('sinal', 'Todas com sinal de problema', F.avalSt)}${o('todas', 'Todas, inclusive as boas', F.avalSt)}</select>
+      <select id="fAvalCanal" aria-label="Canal">${o('', 'Todos os canais', F.avalCanal)}${['Airbnb', 'Booking', 'Expedia'].map(c => o(c, c, F.avalCanal)).join('')}</select>
+      <select id="fAvalPredio" aria-label="Prédio">${o('', 'Todos os prédios', F.avalPredio)}${predios.map(p => o(p, p + ' (' + comSinal.filter(g => g.predio === p).length + ')', F.avalPredio)).join('')}</select>
+      <button class="btn" type="button" id="avalBuscar" title="Dispara a leitura das avaliações na Stays (leva cerca de 1 minuto)">Buscar na Stays agora</button>
+      <span class="cont">${lista.length} no filtro · última leitura: ${ultima ? new Date(ultima).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }) : 'ainda não houve'}</span></div>
+    <div class="tw"><table><thead><tr><th>Data</th><th>Canal e nota</th><th>Tratar por</th><th>O que o hóspede disse</th><th>Tratamento</th><th>Resposta ao hóspede</th></tr></thead><tbody>
+    ${lista.map(g => {
+      const t = tratDe(g.grupo), m = manutDaAval(g), porPredio = g.canal !== 'Airbnb', a = D.aptos.find(x => x.codigo === g.codigos[0]);
+      const sub = Object.entries(g.subnotas || {}).filter(([, v]) => v <= 3).map(([k, v]) => k + ' ' + String(v).replace('.', ',')).join(', ');
+      return `<tr><td style="white-space:nowrap">${dataBR(g.dia)}</td>
+        <td style="white-space:nowrap"><b>${esc(g.canal)}</b><div class="${g.nota != null && g.nota < 4 ? 'crit' : 'mut'}">${esc(g.nota_canal || '—')}</div></td>
+        <td${!porPredio && a ? ` data-apto="${esc(a.codigo)}" style="cursor:pointer"` : ''}><b>${esc(porPredio ? 'Prédio ' + (g.predio || '—') : (g.aptos[0] || '—'))}</b><div class="peq">${esc(porPredio ? g.aptos.join(', ') : (g.predio || ''))}</div><div class="peq">reserva ${esc(g.reservas.join(', ') || '—')}</div></td>
+        <td style="min-width:300px">${t.resumo ? `<div><b>${esc(t.resumo)}</b></div>` : ''}${g.titulo ? `<div>${t.resumo ? '' : '<b>'}${esc(g.titulo)}${t.resumo ? '' : '</b>'}</div>` : ''}${parte('Negativo:', g.negativo)}${parte('Recado privado:', g.privado)}${parte('Público:', g.publico)}${parte('Positivo:', g.positivo, 'mut')}
+          <div class="peq" style="margin-top:4px">${g.sinais.length ? 'Sinal: ' + esc(g.sinais.join('; ')) : 'Sem sinal de problema'}${sub ? ' · subnotas: ' + esc(sub) : ''}</div></td>
+        <td style="min-width:210px"><select data-avst="${esc(g.grupo)}" aria-label="Situação do tratamento">${opt(AV_STATUS, stAval(g))}</select>
+          <select data-avtipo="${esc(g.grupo)}" aria-label="Tipo do problema" style="margin-top:4px"><option value="">tipo…</option>${opt(AV_TIPOS, t.tipo || '')}</select>
+          <textarea rows="1" maxlength="2000" data-avobs="${esc(g.grupo)}" placeholder="o que foi feito ou combinado…" style="width:100%;margin-top:4px" aria-label="Observações do tratamento">${esc(t.observacao || '')}</textarea>
+          <div class="peq" style="margin-top:4px">${m ? `Manutenção nº ${m.id}: <b>${esc(m.status)}</b> (aba Manutenção)` : `<button class="btn" type="button" data-avmanut="${esc(g.grupo)}">Criar manutenção</button>`}</div>
+          ${t.atualizado_em ? `<div class="peq">atualizado em ${dataBR(t.atualizado_em)} · ${esc(t.registrado_por || '')}</div>` : ''}</td>
+        <td style="min-width:260px"><select data-avresp="${esc(g.grupo)}" aria-label="Situação da resposta">${opt(AV_RESP, t.resposta || 'Sem rascunho')}</select>
+          <textarea rows="${t.rascunho ? 5 : 1}" maxlength="4000" data-avrasc="${esc(g.grupo)}" placeholder="rascunho da resposta…" style="width:100%;margin-top:4px" aria-label="Rascunho da resposta">${esc(t.rascunho || '')}</textarea>
+          ${t.rascunho ? `<button class="btn" type="button" data-avcopiar="${esc(g.grupo)}" style="margin-top:4px">Copiar resposta</button>` : ''}</td></tr>`;
+    }).join('') || `<tr><td colspan="6" class="peq">${D.aval.length ? 'Nenhuma avaliação neste filtro.' : 'Nenhuma avaliação lida ainda. Use "Buscar na Stays agora" ou aguarde a rotina de segunda.'}</td></tr>`}
+    </tbody></table></div>`;
+}
+async function salvarAval(grupo, campos, redesenha) {
+  const { data, error } = await sb.from('aud_avaliacoes_tratativa').upsert({ grupo, ...campos, atualizado_em: new Date().toISOString() }, { onConflict: 'grupo' }).select();
+  if (error) { avisar('Não foi possível salvar: ' + error.message); desenhar(); return false; }
+  const i = D.trat.findIndex(t => t.grupo === grupo);
+  if (data && data[0]) { if (i >= 0) D.trat[i] = data[0]; else D.trat.push(data[0]); }
+  avisar('Avaliação salva.');
+  if (redesenha) desenhar();
+  return true;
+}
+async function criarManutAval(grupo) {
+  const g = D.avalG.find(x => x.grupo === grupo); if (!g) return;
+  const t = tratDe(grupo);
+  const base = t.resumo || [g.titulo, g.negativo, g.privado].filter(Boolean).join(' | ') || g.publico || 'sem comentário';
+  const descricao = `Avaliação ${g.canal} nota ${g.nota_canal || '—'} (reserva ${g.reservas.join(', ') || '—'}): ${base}`.slice(0, 1500);
+  if (!confirm('Criar uma linha na aba Manutenção para esta avaliação?\n\n' + descricao.slice(0, 300))) return;
+  const { data, error } = await sb.from('aud_manutencoes').insert({ origem: 'avaliacao', avaliacao_ref: g.ids[0], codigo: g.codigos.length === 1 ? g.codigos[0] : null, dia: g.dia, canal: g.canal, predio: g.predio, descricao, status: 'Aberto' }).select();
+  if (error) { avisar('Não foi possível criar a manutenção: ' + error.message); return; }
+  if (data && data[0]) {
+    D.manut.push(data[0]);
+    D.ocorr = [...ocorrDeAval([data[0]], D.aptos), ...D.ocorr].sort((x, y) => String(y.dia).localeCompare(String(x.dia)));
+    await salvarAval(grupo, { manut_id: data[0].id, status: 'Em tratamento' }, true);
+  }
+}
+
 /* ---------------- telas ---------------- */
 const TABS = [
   ['painel', 'Painel', () => ''], ['aptos', 'Apartamentos', () => D.aptos.length],
@@ -356,10 +446,11 @@ const TABS = [
   ['apont', 'Apontamentos', () => D.apont.filter(x => !FECHADO(x.status) && x.prioridade !== 'Não verificado').length],
   ['inv', 'Inventário', () => D.inv.filter(i => i.abertas > 0 || i.aguardando_validacao > 0).length],
   ['manut', 'Manutenção', () => D.ocorr.filter(o => ehManut(o) && !FECHADO(stManut(o))).length],
+  ['aval', 'Avaliações', () => D.avalG.filter(g => g.sinais.length && stAval(g) === 'Nova').length],
   ['rodadas', 'Rodadas', () => D.rodadas.length], ['decisoes', 'Decisões', () => D.decisoes.length], ['importar', 'Importar', () => '']];
 function desenhar() {
   $('tabbar').innerHTML = TABS.map(t => `<button role="tab" data-v="${t[0]}" aria-selected="${t[0] === view}">${t[1]}<span class="n">${t[2]()}</span></button>`).join('');
-  ({ painel: vPainel, aptos: vAptos, onb: vOnb, apont: vApont, inv: vInv, manut: vManut, rodadas: vRodadas, decisoes: vDecisoes, importar: vImportar })[view]();
+  ({ painel: vPainel, aptos: vAptos, onb: vOnb, apont: vApont, inv: vInv, manut: vManut, aval: vAval, rodadas: vRodadas, decisoes: vDecisoes, importar: vImportar })[view]();
 }
 $('tabbar').addEventListener('click', e => { const b = e.target.closest('[role=tab]'); if (!b) return; view = b.dataset.v; desenhar(); });
 
@@ -710,6 +801,15 @@ document.addEventListener('change', e => {
   if (t.id === 'fInv') { F.inv = t.value; return desenhar(); }
   if (t.id === 'fManut') { F.manut = t.value; return desenhar(); }
   if (t.id === 'fManutSt') { F.manutSt = t.value; return desenhar(); }
+  if (t.id === 'fAvalSt') { F.avalSt = t.value; return desenhar(); }
+  if (t.id === 'fAvalCanal') { F.avalCanal = t.value; return desenhar(); }
+  if (t.id === 'fAvalPredio') { F.avalPredio = t.value; return desenhar(); }
+  if (t.dataset.avst) return salvarAval(t.dataset.avst, { status: t.value }, true);
+  if (t.dataset.avtipo) return salvarAval(t.dataset.avtipo, { tipo: t.value || null });
+  if (t.dataset.avobs) return salvarAval(t.dataset.avobs, { observacao: t.value.trim() || null });
+  if (t.dataset.avresp) return salvarAval(t.dataset.avresp, { resposta: t.value }, true);
+  if (t.dataset.avrasc) { const r = t.value.trim() || null, atual = tratDe(t.dataset.avrasc).resposta || 'Sem rascunho';
+    return salvarAval(t.dataset.avrasc, { rascunho: r, ...(r && atual === 'Sem rascunho' ? { resposta: 'Rascunho aguardando aprovação' } : {}) }, true); }
   if (t.dataset.manut) return salvarManut(t.dataset.manut, { status: t.value }, t);
   if (t.dataset.manutobs) return salvarManut(t.dataset.manutobs, { observacao: t.value.trim() || null }, t);
   if (t.dataset.manutlink) { const u = t.value.trim(); if (u && !/^https:\/\/\S+$/.test(u)) { avisar('O link precisa começar com https://'); return; } return salvarManut(t.dataset.manutlink, { link: u || null }, t); }
@@ -777,6 +877,20 @@ document.addEventListener('click', async e => {
     return desenhar();
   }
   if (e.target.id === 'importarBtn') return importar();
+  const akp = e.target.closest('[data-avkpi]');
+  if (akp) { const v = akp.dataset.avkpi; F.avalCanal = ''; F.avalPredio = '';
+    if (v === 'rascunho') { F.avalSt = 'todas'; desenhar(); const el = document.querySelector('[data-avcopiar]'); if (el) el.scrollIntoView({ block: 'center' }); return; }
+    F.avalSt = v; return desenhar(); }
+  const avm = e.target.closest('[data-avmanut]');
+  if (avm) return criarManutAval(avm.dataset.avmanut);
+  const avc = e.target.closest('[data-avcopiar]');
+  if (avc) { const txt = tratDe(avc.dataset.avcopiar).rascunho || '';
+    try { await navigator.clipboard.writeText(txt); avc.textContent = 'Copiado ✓'; } catch (_) { avisar('Não foi possível copiar; selecione o texto e copie à mão.'); }
+    return; }
+  if (e.target.id === 'avalBuscar') { e.target.disabled = true;
+    const { error } = await sb.rpc('aud_disparar_avaliacoes');
+    avisar(error ? 'Não foi possível pedir a leitura: ' + error.message : 'Leitura pedida. Leva cerca de 1 minuto; depois clique em Atualizar.');
+    return; }
   const cp = e.target.closest('[data-confpai]');
   if (cp) { const p = paiDe(cp.dataset.confpai); if (p) return salvarPai(cp.dataset.confpai, p.codigo); }
   const pre = e.target.closest('[data-preencher]');

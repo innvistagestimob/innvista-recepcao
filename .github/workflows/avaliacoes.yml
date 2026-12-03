@@ -1,0 +1,48 @@
+# Avaliações de hóspedes: Stays → Supabase (aud_avaliacoes)
+#
+# Toda segunda-feira às 07:00 de São Paulo. Lê as avaliações das últimas
+# três semanas (Airbnb, Booking e Expedia) e atualiza a aba Avaliações da
+# auditoria. Também roda pelo botão "Buscar na Stays agora" dessa aba.
+#
+# Só lê a Stays. Não mexe em nada da recepção nem no tratamento que o
+# master registrou no painel.
+
+name: avaliacoes
+
+on:
+  schedule:
+    # O cron do GitHub é em UTC. São Paulo é UTC-3 o ano inteiro,
+    # então 07:00 de segunda aqui = 10:00 de segunda em UTC.
+    - cron: '0 10 * * 1'
+  workflow_dispatch:            # botão do painel ou "Run workflow"
+
+concurrency:
+  group: avaliacoes-stays
+  cancel-in-progress: false
+
+jobs:
+  avaliacoes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Testar as regras
+        run: python tests/test_avaliacoes.py
+
+      - name: Ler avaliações
+        env:
+          STAYS_DOMAIN:         ${{ secrets.STAYS_DOMAIN }}
+          STAYS_CLIENT_ID:      ${{ secrets.STAYS_CLIENT_ID }}
+          STAYS_CLIENT_SECRET:  ${{ secrets.STAYS_CLIENT_SECRET }}
+          SUPABASE_URL:         ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python avaliacoes_stays.py
