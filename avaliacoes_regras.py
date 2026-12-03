@@ -30,7 +30,8 @@ SUBNOTA_BAIXA = 2.5        # em escala de 0 a 5; zero quer dizer "não avaliado"
 # "Ponto negativo" preenchido só para dizer que não houve nenhum.
 SEM_QUEIXA = re.compile(
     r"^(nada|n/?a|nenhum[a]?|sem reclama[cç][aã]o|sem reclama[cç][oõ]es|nada a (declarar|reclamar)|"
-    r"n[aã]o( h[aá]| tem| teve)?( nada)?|tudo ([oó]timo|perfeito|certo|ok)|nothing|none|no|-+|\.+)[\s.!]*$",
+    r"n[aã]o( h[aá]| tem| teve)?( nada)?|tudo ([oó]timo|perfeito|certo|ok)|gostei de tudo|"
+    r"nothing|none|no|-+|\.+)[\s.!]*$",
     re.IGNORECASE)
 
 

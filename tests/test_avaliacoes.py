@@ -65,6 +65,7 @@ class Regras(unittest.TestCase):
     def test_queixa(self):
         self.assertTrue(tem_queixa("avisei de problemas na descarga"))
         self.assertFalse(tem_queixa("N/A"))
+        self.assertFalse(tem_queixa("Gostei de tudo."))
         self.assertFalse(tem_queixa(""))
 
     def test_predio_sem_cadastro(self):
