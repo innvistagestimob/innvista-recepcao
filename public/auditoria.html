@@ -178,7 +178,7 @@ if (typeof supabase === 'undefined') {
 const sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON, {
   auth: { detectSessionInUrl: true, persistSession: true, autoRefreshToken: true }
 });
-const VERSAO = 'auditoria v1.7.0';
+const VERSAO = 'auditoria v1.8.0';
 console.log('[auditoria] ' + VERSAO);
 
 const $ = id => document.getElementById(id);
@@ -201,9 +201,9 @@ const maisDias = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.ge
 const moeda = v => v == null ? '—' : 'R$ ' + Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 0 });
 function avisar(msg) { const el = document.createElement('div'); el.className = 'aviso'; el.textContent = msg; ($('ficha').open ? $('ficha') : document.body).appendChild(el); setTimeout(() => el.remove(), 6000); }
 
-const D = { aptos: [], apont: [], val: [], rodadas: [], decisoes: [], onb: [], etapas: [], ind: {}, cards: [], inv: [], padrao: [], links: [], ocorr: [], manut: [], pais: [], aval: [], trat: [], avalG: [] };
+const D = { aptos: [], apont: [], val: [], rodadas: [], decisoes: [], onb: [], etapas: [], ind: {}, cards: [], inv: [], padrao: [], links: [], ocorr: [], manut: [], pais: [], aval: [], trat: [], avalG: [], ndFila: [], ndFichas: [] };
 let view = 'painel', usuario = null;
-const F = { predio: '', venc: '', busca: '', area: '', prio: '', status: 'abertos', ord: 'p0', dir: -1, inv: '', manut: 'manut', manutSt: 'abertas', dec: '', avalSt: 'tratar', avalCanal: '', avalPredio: '' };
+const F = { predio: '', venc: '', busca: '', area: '', prio: '', status: 'abertos', ord: 'p0', dir: -1, inv: '', manut: 'manut', manutSt: 'abertas', dec: '', avalSt: 'tratar', avalCanal: '', avalPredio: '', ndVista: 'fila', ndRec: '', ndSt: 'Pendente', ndPredio: '', ndApto: '', ndSit: '' };
 
 /* ---------------- autenticação ---------------- */
 function mostrar(qual) { for (const id of ['login', 'semAcesso', 'app']) $(id).hidden = id !== qual; }
@@ -327,11 +327,11 @@ function formApont(cod) {
 async function carregar() {
   $('main').innerHTML = '<p class="peq" style="margin-top:24px">Carregando…</p>';
   try {
-    const [aptos, apont, val, rodadas, decisoes, onb, etapas, ind, cards, inv, padrao, links, ocorr, manut, pais, aval, trat] = await Promise.all([
+    const [aptos, apont, val, rodadas, decisoes, onb, etapas, ind, cards, inv, padrao, links, ocorr, manut, pais, aval, trat, ndFila, ndFichas] = await Promise.all([
       tudo('aud_v_apartamentos', 'nome'), tudo('aud_apontamentos', 'id'), tudo('aud_validacoes', 'id'), tudo('aud_rodadas', 'id'),
-      tudo('aud_decisoes', 'id'), tudo('aud_v_onboarding', 'id'), tudo('aud_onboarding_etapas', 'id'), tudo('aud_indicadores', 'id'), tudo('aud_cards', 'id'), tudo('aud_v_inventario', 'nome'), tudo('aud_inv_padrao', 'ordem'), tudo('aud_links', 'id'), ocorrencias(), tudo('aud_manutencoes', 'id'), tudo('aud_anuncio_pai', 'codigo'), tudo('aud_avaliacoes', 'id'), tudo('aud_avaliacoes_tratativa', 'grupo')]);
+      tudo('aud_decisoes', 'id'), tudo('aud_v_onboarding', 'id'), tudo('aud_onboarding_etapas', 'id'), tudo('aud_indicadores', 'id'), tudo('aud_cards', 'id'), tudo('aud_v_inventario', 'nome'), tudo('aud_inv_padrao', 'ordem'), tudo('aud_links', 'id'), ocorrencias(), tudo('aud_manutencoes', 'id'), tudo('aud_anuncio_pai', 'codigo'), tudo('aud_avaliacoes', 'id'), tudo('aud_avaliacoes_tratativa', 'grupo'), tudo('aud_ndocs_fila', 'id'), tudo('aud_ndocs_fichas', 'id')]);
     const ocorrTodas = [...ocorrDeAval(manut, aptos), ...ocorr].sort((x, y) => String(y.dia).localeCompare(String(x.dia)));
-    Object.assign(D, { aptos, apont, val, rodadas, decisoes, onb, etapas, cards, inv, padrao, links, ocorr: ocorrTodas, manut, pais, aval, trat, avalG: gruposAval(aval) });
+    Object.assign(D, { aptos, apont, val, rodadas, decisoes, onb, etapas, cards, inv, padrao, links, ocorr: ocorrTodas, manut, pais, aval, trat, avalG: gruposAval(aval), ndFila, ndFichas });
     D.ind = {};
     for (const i of ind) (D.ind[i.codigo] = D.ind[i.codigo] || []).push(i);
     desenhar();
@@ -439,6 +439,86 @@ async function criarManutAval(grupo) {
   }
 }
 
+/* ---------------- NDocs (base de conhecimento do robô) ---------------- */
+/* aud_ndocs_fichas: o texto de referência por tema, em três níveis (Geral, Prédio, Apartamento).
+   aud_ndocs_fila: retrato da fila de revisão do nLearn, com a recomendação para cada sugestão.
+   Nada aqui aprova, rejeita ou publica no nLearn: isso é feito pela equipe, lá. Sem senhas. */
+const ND_SIT = ['Rascunho', 'Conferido', 'Publicado no NDocs', 'A confirmar'];
+const ND_FILA_ST = ['Pendente', 'Resolvido no nLearn', 'Sem ação'];
+const ND_REC = ['Aprovar', 'Reescrever', 'Rejeitar', 'Conferir antes'];
+const ndNorm = v => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const ndFichaDe = id => D.ndFichas.find(x => x.id === id);
+const ndOnde = x => x.escopo === 'Geral' ? 'Todos os apartamentos' : x.escopo === 'Prédio' ? 'Prédio ' + (x.predio || '—') : ((D.aptos.find(a => a.codigo === x.codigo) || {}).nome || x.codigo || '—');
+function ndFichaHtml(x) {
+  return `<tr><td style="white-space:nowrap"><b>${esc(x.escopo)}</b><div class="peq">${esc(ndOnde(x))}</div></td>
+    <td style="min-width:150px"><b>${esc(x.tema)}</b>${x.fonte ? `<div class="peq">fonte: ${esc(x.fonte)}</div>` : ''}</td>
+    <td style="min-width:380px"><textarea rows="${Math.min(10, Math.max(3, Math.ceil(String(x.texto || '').length / 90)))}" maxlength="6000" data-nftexto="${x.id}" style="width:100%" aria-label="Texto da ficha">${esc(x.texto || '')}</textarea>
+      <button class="btn" type="button" data-ndcopiar="${x.id}" style="margin-top:4px">Copiar texto</button></td>
+    <td style="min-width:200px"><select data-nfsit="${x.id}" aria-label="Situação da ficha">${opt(ND_SIT, x.situacao)}</select>
+      <textarea rows="2" maxlength="2000" data-nfobs="${x.id}" placeholder="observação, o que falta confirmar…" style="width:100%;margin-top:4px" aria-label="Observação da ficha">${esc(x.observacao || '')}</textarea>
+      ${x.atualizado_em ? `<div class="peq">atualizado em ${dataBR(x.atualizado_em)} · ${esc(x.registrado_por || '')}</div>` : ''}</td></tr>`;
+}
+function vNdocs() {
+  const o = (v, t, atual) => `<option value="${esc(v)}"${atual === v ? ' selected' : ''}>${esc(t)}</option>`;
+  const pend = D.ndFila.filter(f => f.status === 'Pendente');
+  const kpi = (n, k, rec) => `<button class="kpi" type="button" data-ndkpi="${rec}"><div class="v">${n}</div><div class="k">${k}</div></button>`;
+  const topo = `<h2>NDocs: o que o robô sabe responder</h2>
+    <div class="peq">Duas partes. <b>Fila do nLearn</b>: as sugestões que o robô tirou das conversas, cada uma com a recomendação (aprovar, reescrever, rejeitar ou conferir antes) e o texto certo para colar. <b>Fichas</b>: o texto de referência por tema, em três níveis (vale para todos, vale para o prédio, vale só para o apartamento). Aprovar, rejeitar e publicar continuam sendo feitos pela equipe no nLearn; aqui nada é enviado para lá. Senhas de Wi-Fi e de porta não entram nesta aba.</div>
+    <div class="kpis">${kpi(pend.filter(f => f.recomendacao === 'Aprovar').length, 'para aprovar como está', 'Aprovar')}${kpi(pend.filter(f => f.recomendacao === 'Reescrever').length, 'para reescrever (usar o texto da ficha)', 'Reescrever')}${kpi(pend.filter(f => f.recomendacao === 'Rejeitar').length, 'para rejeitar', 'Rejeitar')}${kpi(pend.filter(f => f.recomendacao === 'Conferir antes').length, 'para conferir antes de decidir', 'Conferir antes')}${kpi(D.ndFichas.filter(x => x.situacao === 'A confirmar').length, 'fichas esperando confirmação', 'confirmar')}</div>`;
+  const vista = `<select id="fNdVista" aria-label="Parte">${o('fila', 'Fila do nLearn', F.ndVista)}${o('fichas', 'Fichas por tema', F.ndVista)}${o('apto', 'Ficha de um apartamento', F.ndVista)}</select>`;
+  if (F.ndVista === 'fila') {
+    const predios = [...new Set(D.ndFila.map(f => f.predio).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const lista = D.ndFila.filter(f => (!F.ndRec || f.recomendacao === F.ndRec) && (!F.ndSt || f.status === F.ndSt) && (!F.ndPredio || f.predio === F.ndPredio))
+      .sort((x, y) => ND_REC.indexOf(x.recomendacao) - ND_REC.indexOf(y.recomendacao) || String(x.tema).localeCompare(String(y.tema), 'pt-BR') || String(y.criado_em).localeCompare(String(x.criado_em)));
+    const visto = D.ndFila.reduce((mx, f) => f.visto_em > mx ? f.visto_em : mx, '');
+    $('main').innerHTML = topo + `<div class="filtros">${vista}
+      <select id="fNdRec" aria-label="Recomendação">${o('', 'Todas as recomendações', F.ndRec)}${ND_REC.map(r => o(r, r, F.ndRec)).join('')}</select>
+      <select id="fNdSt" aria-label="Situação">${o('', 'Todas as situações', F.ndSt)}${ND_FILA_ST.map(s => o(s, s, F.ndSt)).join('')}</select>
+      <select id="fNdPredio" aria-label="Prédio">${o('', 'Todos os prédios', F.ndPredio)}${predios.map(p => o(p, p, F.ndPredio)).join('')}</select>
+      <span class="cont">${lista.length} no filtro · fila lida no nLearn em ${visto ? dataBR(visto) : '—'}</span></div>
+    <div class="tw"><table><thead><tr><th>Data</th><th>Apartamento</th><th>Sugestão do robô</th><th>Tema e alcance</th><th>Recomendação</th><th>Texto para usar</th><th>Situação</th></tr></thead><tbody>
+    ${lista.map(f => {
+      const fi = ndFichaDe(f.ficha_id), a = D.aptos.find(x => x.codigo === f.codigo);
+      return `<tr><td style="white-space:nowrap">${dataBR(f.criado_em)}</td>
+        <td${a ? ` data-apto="${esc(a.codigo)}" style="cursor:pointer"` : ''}><b>${esc(f.apartamento || '—')}</b><div class="peq">${esc(f.predio || '')}${a ? '' : ' · fora da auditoria'}</div><div class="peq">reserva ${esc(f.reserva || '—')}</div></td>
+        <td style="min-width:200px"><b>${esc(f.titulo || '—')}</b><div class="peq">${esc(f.categoria || '')}</div></td>
+        <td><b>${esc(f.tema || '—')}</b><div class="peq">${esc(f.escopo === 'Nenhum' ? 'não vira regra' : f.escopo)}</div></td>
+        <td style="min-width:220px"><b class="${f.recomendacao === 'Rejeitar' ? 'crit' : f.recomendacao === 'Conferir antes' ? 'warn' : ''}">${esc(f.recomendacao)}</b><div class="peq" style="white-space:pre-wrap">${esc(f.motivo || '')}</div></td>
+        <td style="min-width:280px">${fi ? `<div class="peq">ficha: ${esc(fi.tema)} (${esc(ndOnde(fi))}) · ${esc(fi.situacao)}</div><div style="white-space:pre-wrap;margin-top:4px">${esc(fi.texto || '')}</div><button class="btn" type="button" data-ndcopiar="${fi.id}" style="margin-top:4px">Copiar texto</button>` : '<span class="peq">sem ficha ligada</span>'}</td>
+        <td style="min-width:190px"><select data-ndst="${f.id}" aria-label="Situação da sugestão">${opt(ND_FILA_ST, f.status)}</select>
+          <textarea rows="1" maxlength="2000" data-ndobs="${f.id}" placeholder="o que foi feito no nLearn…" style="width:100%;margin-top:4px" aria-label="Observação">${esc(f.observacao || '')}</textarea>
+          ${f.status !== 'Pendente' && f.atualizado_em ? `<div class="peq">${dataBR(f.atualizado_em)} · ${esc(f.registrado_por || '')}</div>` : ''}</td></tr>`;
+    }).join('') || '<tr><td colspan="7" class="peq">Nenhuma sugestão neste filtro.</td></tr>'}
+    </tbody></table></div>`;
+    return;
+  }
+  let lista, extra = '', cab = '';
+  if (F.ndVista === 'apto') {
+    const a = D.aptos.find(x => x.codigo === F.ndApto);
+    extra = `<select id="fNdApto" aria-label="Apartamento">${o('', 'Escolha o apartamento…', F.ndApto)}${D.aptos.map(x => o(x.codigo, x.nome, F.ndApto)).join('')}</select>`;
+    lista = a ? D.ndFichas.filter(x => x.escopo === 'Geral' || (x.escopo === 'Prédio' && ndNorm(x.predio) === ndNorm(a.predio)) || (x.escopo === 'Apartamento' && x.codigo === a.codigo)) : [];
+    if (a) { const fila = D.ndFila.filter(f => f.codigo === a.codigo && f.status === 'Pendente').length;
+      cab = `<div class="peq" style="margin:6px 0">${esc(a.nome)} · prédio ${esc(a.predio || '—')} · ${lista.filter(x => x.escopo === 'Apartamento').length} ficha(s) própria(s), ${lista.filter(x => x.escopo === 'Prédio').length} do prédio, ${lista.filter(x => x.escopo === 'Geral').length} gerais · ${fila} sugestão(ões) pendente(s) na fila.</div>`; }
+  } else {
+    extra = `<select id="fNdSit" aria-label="Situação da ficha">${o('', 'Todas as situações', F.ndSit)}${ND_SIT.map(s => o(s, s, F.ndSit)).join('')}</select>`;
+    lista = D.ndFichas.filter(x => !F.ndSit || x.situacao === F.ndSit);
+  }
+  const ordE = ['Apartamento', 'Prédio', 'Geral'];
+  lista = lista.slice().sort((x, y) => (F.ndVista === 'apto' ? ordE.indexOf(x.escopo) - ordE.indexOf(y.escopo) : ordE.indexOf(y.escopo) - ordE.indexOf(x.escopo)) || String(x.predio || '').localeCompare(String(y.predio || ''), 'pt-BR') || String(x.tema).localeCompare(String(y.tema), 'pt-BR'));
+  $('main').innerHTML = topo + `<div class="filtros">${vista}${extra}<span class="cont">${lista.length} ficha(s)</span></div>${cab}
+    <div class="tw"><table><thead><tr><th>Vale para</th><th>Tema</th><th>Texto de referência</th><th>Situação</th></tr></thead><tbody>
+    ${lista.map(ndFichaHtml).join('') || `<tr><td colspan="4" class="peq">${F.ndVista === 'apto' && !F.ndApto ? 'Escolha um apartamento para ver tudo o que vale para ele.' : 'Nenhuma ficha neste filtro.'}</td></tr>`}
+    </tbody></table></div>`;
+}
+async function salvarNd(tabela, id, campos, redesenha) {
+  const { data, error } = await sb.from(tabela).update(campos).eq('id', id).select();
+  if (error || !data || !data[0]) { avisar('Não foi possível salvar: ' + (error ? error.message : 'sem permissão')); desenhar(); return; }
+  const l = tabela === 'aud_ndocs_fila' ? D.ndFila : D.ndFichas, i = l.findIndex(x => x.id === id);
+  if (i >= 0) l[i] = data[0];
+  avisar(tabela === 'aud_ndocs_fila' ? 'Sugestão atualizada.' : 'Ficha salva.');
+  if (redesenha) desenhar();
+}
+
 /* ---------------- telas ---------------- */
 const TABS = [
   ['painel', 'Painel', () => ''], ['aptos', 'Apartamentos', () => D.aptos.length],
@@ -447,10 +527,11 @@ const TABS = [
   ['inv', 'Inventário', () => D.inv.filter(i => i.abertas > 0 || i.aguardando_validacao > 0).length],
   ['manut', 'Manutenção', () => D.ocorr.filter(o => ehManut(o) && !FECHADO(stManut(o))).length],
   ['aval', 'Avaliações', () => D.avalG.filter(g => g.sinais.length && stAval(g) === 'Nova').length],
+  ['ndocs', 'NDocs', () => D.ndFila.filter(f => f.status === 'Pendente').length],
   ['rodadas', 'Rodadas', () => D.rodadas.length], ['decisoes', 'Decisões', () => D.decisoes.length], ['importar', 'Importar', () => '']];
 function desenhar() {
   $('tabbar').innerHTML = TABS.map(t => `<button role="tab" data-v="${t[0]}" aria-selected="${t[0] === view}">${t[1]}<span class="n">${t[2]()}</span></button>`).join('');
-  ({ painel: vPainel, aptos: vAptos, onb: vOnb, apont: vApont, inv: vInv, manut: vManut, aval: vAval, rodadas: vRodadas, decisoes: vDecisoes, importar: vImportar })[view]();
+  ({ painel: vPainel, aptos: vAptos, onb: vOnb, apont: vApont, inv: vInv, manut: vManut, aval: vAval, ndocs: vNdocs, rodadas: vRodadas, decisoes: vDecisoes, importar: vImportar })[view]();
 }
 $('tabbar').addEventListener('click', e => { const b = e.target.closest('[role=tab]'); if (!b) return; view = b.dataset.v; desenhar(); });
 
@@ -804,6 +885,17 @@ document.addEventListener('change', e => {
   if (t.id === 'fAvalSt') { F.avalSt = t.value; return desenhar(); }
   if (t.id === 'fAvalCanal') { F.avalCanal = t.value; return desenhar(); }
   if (t.id === 'fAvalPredio') { F.avalPredio = t.value; return desenhar(); }
+  if (t.id === 'fNdVista') { F.ndVista = t.value; return desenhar(); }
+  if (t.id === 'fNdRec') { F.ndRec = t.value; return desenhar(); }
+  if (t.id === 'fNdSt') { F.ndSt = t.value; return desenhar(); }
+  if (t.id === 'fNdPredio') { F.ndPredio = t.value; return desenhar(); }
+  if (t.id === 'fNdApto') { F.ndApto = t.value; return desenhar(); }
+  if (t.id === 'fNdSit') { F.ndSit = t.value; return desenhar(); }
+  if (t.dataset.ndst) return salvarNd('aud_ndocs_fila', Number(t.dataset.ndst), { status: t.value }, true);
+  if (t.dataset.ndobs) return salvarNd('aud_ndocs_fila', Number(t.dataset.ndobs), { observacao: t.value.trim() || null });
+  if (t.dataset.nfsit) return salvarNd('aud_ndocs_fichas', Number(t.dataset.nfsit), { situacao: t.value }, true);
+  if (t.dataset.nfobs) return salvarNd('aud_ndocs_fichas', Number(t.dataset.nfobs), { observacao: t.value.trim() || null });
+  if (t.dataset.nftexto) { const v = t.value.trim(); if (!v) { avisar('O texto da ficha não pode ficar vazio.'); return desenhar(); } return salvarNd('aud_ndocs_fichas', Number(t.dataset.nftexto), { texto: v }); }
   if (t.dataset.avst) return salvarAval(t.dataset.avst, { status: t.value }, true);
   if (t.dataset.avtipo) return salvarAval(t.dataset.avtipo, { tipo: t.value || null });
   if (t.dataset.avobs) return salvarAval(t.dataset.avobs, { observacao: t.value.trim() || null });
@@ -881,6 +973,14 @@ document.addEventListener('click', async e => {
   if (akp) { const v = akp.dataset.avkpi; F.avalCanal = ''; F.avalPredio = '';
     if (v === 'rascunho') { F.avalSt = 'todas'; desenhar(); const el = document.querySelector('[data-avcopiar]'); if (el) el.scrollIntoView({ block: 'center' }); return; }
     F.avalSt = v; return desenhar(); }
+  const nkp = e.target.closest('[data-ndkpi]');
+  if (nkp) { const v = nkp.dataset.ndkpi;
+    if (v === 'confirmar') { F.ndVista = 'fichas'; F.ndSit = 'A confirmar'; } else { F.ndVista = 'fila'; F.ndRec = v; F.ndSt = 'Pendente'; F.ndPredio = ''; }
+    return desenhar(); }
+  const ndc = e.target.closest('[data-ndcopiar]');
+  if (ndc) { const txt = (ndFichaDe(Number(ndc.dataset.ndcopiar)) || {}).texto || '';
+    try { await navigator.clipboard.writeText(txt); ndc.textContent = 'Copiado ✓'; } catch (_) { avisar('Não foi possível copiar; selecione o texto e copie à mão.'); }
+    return; }
   const avm = e.target.closest('[data-avmanut]');
   if (avm) return criarManutAval(avm.dataset.avmanut);
   const avc = e.target.closest('[data-avcopiar]');
