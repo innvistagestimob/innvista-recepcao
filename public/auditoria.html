@@ -178,7 +178,7 @@ if (typeof supabase === 'undefined') {
 const sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON, {
   auth: { detectSessionInUrl: true, persistSession: true, autoRefreshToken: true }
 });
-const VERSAO = 'auditoria v1.8.0';
+const VERSAO = 'auditoria v1.9.0';
 console.log('[auditoria] ' + VERSAO);
 
 const $ = id => document.getElementById(id);
@@ -201,9 +201,9 @@ const maisDias = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.ge
 const moeda = v => v == null ? '—' : 'R$ ' + Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 0 });
 function avisar(msg) { const el = document.createElement('div'); el.className = 'aviso'; el.textContent = msg; ($('ficha').open ? $('ficha') : document.body).appendChild(el); setTimeout(() => el.remove(), 6000); }
 
-const D = { aptos: [], apont: [], val: [], rodadas: [], decisoes: [], onb: [], etapas: [], ind: {}, cards: [], inv: [], padrao: [], links: [], ocorr: [], manut: [], pais: [], aval: [], trat: [], avalG: [], ndFila: [], ndFichas: [] };
+const D = { aptos: [], apont: [], val: [], rodadas: [], decisoes: [], onb: [], etapas: [], ind: {}, cards: [], inv: [], padrao: [], links: [], ocorr: [], manut: [], pais: [], aval: [], trat: [], avalG: [], ndFila: [], ndFichas: [], ndCampos: [] };
 let view = 'painel', usuario = null;
-const F = { predio: '', venc: '', busca: '', area: '', prio: '', status: 'abertos', ord: 'p0', dir: -1, inv: '', manut: 'manut', manutSt: 'abertas', dec: '', avalSt: 'tratar', avalCanal: '', avalPredio: '', ndVista: 'fila', ndRec: '', ndSt: 'Pendente', ndPredio: '', ndApto: '', ndSit: '' };
+const F = { predio: '', venc: '', busca: '', area: '', prio: '', status: 'abertos', ord: 'p0', dir: -1, inv: '', manut: 'manut', manutSt: 'abertas', dec: '', avalSt: 'tratar', avalCanal: '', avalPredio: '', ndVista: 'fila', ndRec: '', ndSt: 'Pendente', ndPredio: '', ndApto: '', ndSit: '', ndFaltaPredio: '' };
 
 /* ---------------- autenticação ---------------- */
 function mostrar(qual) { for (const id of ['login', 'semAcesso', 'app']) $(id).hidden = id !== qual; }
@@ -327,11 +327,11 @@ function formApont(cod) {
 async function carregar() {
   $('main').innerHTML = '<p class="peq" style="margin-top:24px">Carregando…</p>';
   try {
-    const [aptos, apont, val, rodadas, decisoes, onb, etapas, ind, cards, inv, padrao, links, ocorr, manut, pais, aval, trat, ndFila, ndFichas] = await Promise.all([
+    const [aptos, apont, val, rodadas, decisoes, onb, etapas, ind, cards, inv, padrao, links, ocorr, manut, pais, aval, trat, ndFila, ndFichas, ndCampos] = await Promise.all([
       tudo('aud_v_apartamentos', 'nome'), tudo('aud_apontamentos', 'id'), tudo('aud_validacoes', 'id'), tudo('aud_rodadas', 'id'),
-      tudo('aud_decisoes', 'id'), tudo('aud_v_onboarding', 'id'), tudo('aud_onboarding_etapas', 'id'), tudo('aud_indicadores', 'id'), tudo('aud_cards', 'id'), tudo('aud_v_inventario', 'nome'), tudo('aud_inv_padrao', 'ordem'), tudo('aud_links', 'id'), ocorrencias(), tudo('aud_manutencoes', 'id'), tudo('aud_anuncio_pai', 'codigo'), tudo('aud_avaliacoes', 'id'), tudo('aud_avaliacoes_tratativa', 'grupo'), tudo('aud_ndocs_fila', 'id'), tudo('aud_ndocs_fichas', 'id')]);
+      tudo('aud_decisoes', 'id'), tudo('aud_v_onboarding', 'id'), tudo('aud_onboarding_etapas', 'id'), tudo('aud_indicadores', 'id'), tudo('aud_cards', 'id'), tudo('aud_v_inventario', 'nome'), tudo('aud_inv_padrao', 'ordem'), tudo('aud_links', 'id'), ocorrencias(), tudo('aud_manutencoes', 'id'), tudo('aud_anuncio_pai', 'codigo'), tudo('aud_avaliacoes', 'id'), tudo('aud_avaliacoes_tratativa', 'grupo'), tudo('aud_ndocs_fila', 'id'), tudo('aud_ndocs_fichas', 'id'), tudo('aud_ndocs_campos', 'id')]);
     const ocorrTodas = [...ocorrDeAval(manut, aptos), ...ocorr].sort((x, y) => String(y.dia).localeCompare(String(x.dia)));
-    Object.assign(D, { aptos, apont, val, rodadas, decisoes, onb, etapas, cards, inv, padrao, links, ocorr: ocorrTodas, manut, pais, aval, trat, avalG: gruposAval(aval), ndFila, ndFichas });
+    Object.assign(D, { aptos, apont, val, rodadas, decisoes, onb, etapas, cards, inv, padrao, links, ocorr: ocorrTodas, manut, pais, aval, trat, avalG: gruposAval(aval), ndFila, ndFichas, ndCampos });
     D.ind = {};
     for (const i of ind) (D.ind[i.codigo] = D.ind[i.codigo] || []).push(i);
     desenhar();
@@ -458,6 +458,37 @@ function ndFichaHtml(x) {
       <textarea rows="2" maxlength="2000" data-nfobs="${x.id}" placeholder="observação, o que falta confirmar…" style="width:100%;margin-top:4px" aria-label="Observação da ficha">${esc(x.observacao || '')}</textarea>
       ${x.atualizado_em ? `<div class="peq">atualizado em ${dataBR(x.atualizado_em)} · ${esc(x.registrado_por || '')}</div>` : ''}</td></tr>`;
 }
+const ND_CSIT = ['Preenchido', 'A confirmar', 'Falta levantar', 'Não se aplica'];
+const ndFalta = c => c.situacao === 'Falta levantar' || c.situacao === 'A confirmar';
+function ndCampoHtml(c) {
+  return `<tr><td style="white-space:nowrap">${esc(c.escopo === 'Prédio' ? 'Prédio' : 'Apartamento')}</td><td style="min-width:170px"><b>${esc(c.campo)}</b>${c.origem ? `<div class="peq">origem: ${esc(c.origem)}</div>` : ''}</td>
+    <td style="min-width:380px"><textarea rows="${Math.min(8, Math.max(2, Math.ceil(String(c.valor || '').length / 90)))}" maxlength="4000" data-nctexto="${c.id}" placeholder="a levantar…" style="width:100%" aria-label="${esc(c.campo)}">${esc(c.valor || '')}</textarea></td>
+    <td style="min-width:190px"><select data-ncsit="${c.id}" aria-label="Situação" class="${c.situacao === 'Falta levantar' ? 'crit' : c.situacao === 'A confirmar' ? 'warn' : ''}">${opt(ND_CSIT, c.situacao)}</select>
+      ${c.registrado_por && !/^Claude/.test(c.registrado_por) ? `<div class="peq">${dataBR(c.atualizado_em)} · ${esc(c.registrado_por)}</div>` : ''}</td></tr>`;
+}
+function ndFaltasHtml(vista) {
+  const o = (v, t, atual) => `<option value="${esc(v)}"${atual === v ? ' selected' : ''}>${esc(t)}</option>`;
+  const C = D.ndCampos, prs = [...new Set(C.map(c => c.predio))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const tot = s => C.filter(c => c.situacao === s).length;
+  if (F.ndFaltaPredio) {
+    const P = C.filter(c => c.predio === F.ndFaltaPredio && ndFalta(c));
+    const doPredio = P.filter(c => c.escopo === 'Prédio').sort((x, y) => x.ordem - y.ordem);
+    const porCampo = {}; for (const c of P.filter(c => c.escopo === 'Apartamento')) (porCampo[c.campo] = porCampo[c.campo] || []).push(c);
+    const nome = cod => (D.aptos.find(a => a.codigo === cod) || {}).nome || cod;
+    return `<div class="filtros">${vista}<select id="fNdFaltaPredio" aria-label="Prédio">${o('', 'Todos os prédios', F.ndFaltaPredio)}${prs.map(p => o(p, p, F.ndFaltaPredio)).join('')}</select><span class="cont">lista para levar ao prédio</span></div>
+      <h3 style="margin:14px 0 6px">${esc(F.ndFaltaPredio)}: informações do prédio</h3>
+      <div class="tw"><table><thead><tr><th>Nível</th><th>Campo</th><th>O que temos</th><th>Situação</th></tr></thead><tbody>${doPredio.map(ndCampoHtml).join('') || '<tr><td colspan="4" class="peq">Nada pendente no prédio.</td></tr>'}</tbody></table></div>
+      <h3 style="margin:18px 0 6px">${esc(F.ndFaltaPredio)}: por apartamento</h3>
+      <div class="tw"><table><thead><tr><th>Campo</th><th>Falta levantar</th><th>A confirmar</th></tr></thead><tbody>${Object.entries(porCampo).sort((x, y) => x[1][0].ordem - y[1][0].ordem).map(([k, l]) => { const ap = s => l.filter(c => c.situacao === s).map(c => `<span data-ndir="${esc(c.codigo)}" style="cursor:pointer;text-decoration:underline">${esc(nome(c.codigo))}</span>`).join(', ') || '—'; return `<tr><td><b>${esc(k)}</b></td><td>${ap('Falta levantar')}</td><td>${ap('A confirmar')}</td></tr>`; }).join('') || '<tr><td colspan="3" class="peq">Nada pendente.</td></tr>'}</tbody></table></div>`;
+  }
+  return `<div class="filtros">${vista}<select id="fNdFaltaPredio" aria-label="Prédio">${o('', 'Todos os prédios', F.ndFaltaPredio)}${prs.map(p => o(p, p, F.ndFaltaPredio)).join('')}</select>
+      <span class="cont">${tot('Preenchido')} preenchidos · ${tot('A confirmar')} a confirmar · ${tot('Falta levantar')} faltam levantar</span></div>
+    <div class="tw"><table><thead><tr><th>Prédio</th><th>Apartamentos</th><th>Do prédio: falta levantar</th><th>Do prédio: a confirmar</th><th>Dos apartamentos: faltam</th><th>Dos apartamentos: a confirmar</th></tr></thead><tbody>
+    ${prs.map(p => { const P = C.filter(c => c.predio === p), pr = P.filter(c => c.escopo === 'Prédio'), ap = P.filter(c => c.escopo === 'Apartamento');
+      const nomes = s => pr.filter(c => c.situacao === s).sort((x, y) => x.ordem - y.ordem).map(c => c.campo).join(', ') || '—';
+      return `<tr data-ndpredio="${esc(p)}" style="cursor:pointer"><td><b>${esc(p)}</b></td><td>${new Set(ap.map(c => c.codigo)).size}</td><td>${esc(nomes('Falta levantar'))}</td><td>${esc(nomes('A confirmar'))}</td><td>${ap.filter(c => c.situacao === 'Falta levantar').length}</td><td>${ap.filter(c => c.situacao === 'A confirmar').length}</td></tr>`; }).join('')}
+    </tbody></table></div><div class="peq" style="margin-top:6px">Clique em um prédio para ver a lista de levantamento dele.</div>`;
+}
 function vNdocs() {
   const o = (v, t, atual) => `<option value="${esc(v)}"${atual === v ? ' selected' : ''}>${esc(t)}</option>`;
   const pend = D.ndFila.filter(f => f.status === 'Pendente');
@@ -465,7 +496,7 @@ function vNdocs() {
   const topo = `<h2>NDocs: o que o robô sabe responder</h2>
     <div class="peq">Duas partes. <b>Fila do nLearn</b>: as sugestões que o robô tirou das conversas, cada uma com a recomendação (aprovar, reescrever, rejeitar ou conferir antes) e o texto certo para colar. <b>Fichas</b>: o texto de referência por tema, em três níveis (vale para todos, vale para o prédio, vale só para o apartamento). Aprovar, rejeitar e publicar continuam sendo feitos pela equipe no nLearn; aqui nada é enviado para lá. Senhas de Wi-Fi e de porta não entram nesta aba.</div>
     <div class="kpis">${kpi(pend.filter(f => f.recomendacao === 'Aprovar').length, 'para aprovar como está', 'Aprovar')}${kpi(pend.filter(f => f.recomendacao === 'Reescrever').length, 'para reescrever (usar o texto da ficha)', 'Reescrever')}${kpi(pend.filter(f => f.recomendacao === 'Rejeitar').length, 'para rejeitar', 'Rejeitar')}${kpi(pend.filter(f => f.recomendacao === 'Conferir antes').length, 'para conferir antes de decidir', 'Conferir antes')}${kpi(D.ndFichas.filter(x => x.situacao === 'A confirmar').length, 'fichas esperando confirmação', 'confirmar')}</div>`;
-  const vista = `<select id="fNdVista" aria-label="Parte">${o('fila', 'Fila do nLearn', F.ndVista)}${o('fichas', 'Fichas por tema', F.ndVista)}${o('apto', 'Ficha de um apartamento', F.ndVista)}</select>`;
+  const vista = `<select id="fNdVista" aria-label="Parte">${o('fila', 'Fila do nLearn', F.ndVista)}${o('fichas', 'Fichas por tema', F.ndVista)}${o('apto', 'Modelo de um apartamento', F.ndVista)}${o('faltas', 'O que falta levantar', F.ndVista)}</select>`;
   if (F.ndVista === 'fila') {
     const predios = [...new Set(D.ndFila.map(f => f.predio).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
     const lista = D.ndFila.filter(f => (!F.ndRec || f.recomendacao === F.ndRec) && (!F.ndSt || f.status === F.ndSt) && (!F.ndPredio || f.predio === F.ndPredio))
@@ -492,13 +523,17 @@ function vNdocs() {
     </tbody></table></div>`;
     return;
   }
+  if (F.ndVista === 'faltas') { $('main').innerHTML = topo + ndFaltasHtml(vista); return; }
   let lista, extra = '', cab = '';
   if (F.ndVista === 'apto') {
     const a = D.aptos.find(x => x.codigo === F.ndApto);
     extra = `<select id="fNdApto" aria-label="Apartamento">${o('', 'Escolha o apartamento…', F.ndApto)}${D.aptos.map(x => o(x.codigo, x.nome, F.ndApto)).join('')}</select>`;
     lista = a ? D.ndFichas.filter(x => x.escopo === 'Geral' || (x.escopo === 'Prédio' && ndNorm(x.predio) === ndNorm(a.predio)) || (x.escopo === 'Apartamento' && x.codigo === a.codigo)) : [];
     if (a) { const fila = D.ndFila.filter(f => f.codigo === a.codigo && f.status === 'Pendente').length;
-      cab = `<div class="peq" style="margin:6px 0">${esc(a.nome)} · prédio ${esc(a.predio || '—')} · ${lista.filter(x => x.escopo === 'Apartamento').length} ficha(s) própria(s), ${lista.filter(x => x.escopo === 'Prédio').length} do prédio, ${lista.filter(x => x.escopo === 'Geral').length} gerais · ${fila} sugestão(ões) pendente(s) na fila.</div>`; }
+      cab = `<div class="peq" style="margin:6px 0">${esc(a.nome)} · prédio ${esc(a.predio || '—')} · ${lista.filter(x => x.escopo === 'Apartamento').length} ficha(s) própria(s), ${lista.filter(x => x.escopo === 'Prédio').length} do prédio, ${lista.filter(x => x.escopo === 'Geral').length} gerais · ${fila} sugestão(ões) pendente(s) na fila.</div>`;
+      const cs = D.ndCampos.filter(c => (c.escopo === 'Apartamento' && c.codigo === a.codigo) || (c.escopo === 'Prédio' && c.predio === a.predio)).sort((x, y) => (x.escopo === 'Apartamento' ? 0 : 1) - (y.escopo === 'Apartamento' ? 0 : 1) || x.ordem - y.ordem);
+      cab += `<h3 style="margin:14px 0 6px">Modelo do apartamento</h3><div class="peq">${cs.filter(c => c.situacao === 'Preenchido').length} preenchidos · ${cs.filter(c => c.situacao === 'A confirmar').length} a confirmar · ${cs.filter(c => c.situacao === 'Falta levantar').length} faltam levantar. O que é do prédio vale para todos os apartamentos dele: ao editar aqui, muda para todos.</div>
+        <div class="tw"><table><thead><tr><th>Nível</th><th>Campo</th><th>Informação</th><th>Situação</th></tr></thead><tbody>${cs.map(ndCampoHtml).join('')}</tbody></table></div><h3 style="margin:18px 0 6px">Textos de referência que valem para ele</h3>`; }
   } else {
     extra = `<select id="fNdSit" aria-label="Situação da ficha">${o('', 'Todas as situações', F.ndSit)}${ND_SIT.map(s => o(s, s, F.ndSit)).join('')}</select>`;
     lista = D.ndFichas.filter(x => !F.ndSit || x.situacao === F.ndSit);
@@ -510,12 +545,13 @@ function vNdocs() {
     ${lista.map(ndFichaHtml).join('') || `<tr><td colspan="4" class="peq">${F.ndVista === 'apto' && !F.ndApto ? 'Escolha um apartamento para ver tudo o que vale para ele.' : 'Nenhuma ficha neste filtro.'}</td></tr>`}
     </tbody></table></div>`;
 }
+const ND_LISTA = { aud_ndocs_fila: 'ndFila', aud_ndocs_fichas: 'ndFichas', aud_ndocs_campos: 'ndCampos' };
 async function salvarNd(tabela, id, campos, redesenha) {
   const { data, error } = await sb.from(tabela).update(campos).eq('id', id).select();
   if (error || !data || !data[0]) { avisar('Não foi possível salvar: ' + (error ? error.message : 'sem permissão')); desenhar(); return; }
-  const l = tabela === 'aud_ndocs_fila' ? D.ndFila : D.ndFichas, i = l.findIndex(x => x.id === id);
+  const l = D[ND_LISTA[tabela]], i = l.findIndex(x => x.id === id);
   if (i >= 0) l[i] = data[0];
-  avisar(tabela === 'aud_ndocs_fila' ? 'Sugestão atualizada.' : 'Ficha salva.');
+  avisar(tabela === 'aud_ndocs_fila' ? 'Sugestão atualizada.' : tabela === 'aud_ndocs_campos' ? 'Modelo salvo.' : 'Ficha salva.');
   if (redesenha) desenhar();
 }
 
@@ -891,6 +927,10 @@ document.addEventListener('change', e => {
   if (t.id === 'fNdPredio') { F.ndPredio = t.value; return desenhar(); }
   if (t.id === 'fNdApto') { F.ndApto = t.value; return desenhar(); }
   if (t.id === 'fNdSit') { F.ndSit = t.value; return desenhar(); }
+  if (t.id === 'fNdFaltaPredio') { F.ndFaltaPredio = t.value; return desenhar(); }
+  if (t.dataset.ncsit) return salvarNd('aud_ndocs_campos', Number(t.dataset.ncsit), { situacao: t.value }, true);
+  if (t.dataset.nctexto) { const v = t.value.trim() || null, c = D.ndCampos.find(x => x.id === Number(t.dataset.nctexto)) || {};
+    return salvarNd('aud_ndocs_campos', Number(t.dataset.nctexto), { valor: v, ...(v && c.situacao === 'Falta levantar' ? { situacao: 'A confirmar', origem: 'preenchido no painel' } : {}) }, true); }
   if (t.dataset.ndst) return salvarNd('aud_ndocs_fila', Number(t.dataset.ndst), { status: t.value }, true);
   if (t.dataset.ndobs) return salvarNd('aud_ndocs_fila', Number(t.dataset.ndobs), { observacao: t.value.trim() || null });
   if (t.dataset.nfsit) return salvarNd('aud_ndocs_fichas', Number(t.dataset.nfsit), { situacao: t.value }, true);
@@ -973,6 +1013,10 @@ document.addEventListener('click', async e => {
   if (akp) { const v = akp.dataset.avkpi; F.avalCanal = ''; F.avalPredio = '';
     if (v === 'rascunho') { F.avalSt = 'todas'; desenhar(); const el = document.querySelector('[data-avcopiar]'); if (el) el.scrollIntoView({ block: 'center' }); return; }
     F.avalSt = v; return desenhar(); }
+  const ndp = e.target.closest('[data-ndpredio]');
+  if (ndp) { F.ndFaltaPredio = ndp.dataset.ndpredio; return desenhar(); }
+  const ndi = e.target.closest('[data-ndir]');
+  if (ndi) { F.ndVista = 'apto'; F.ndApto = ndi.dataset.ndir; desenhar(); return window.scrollTo(0, 0); }
   const nkp = e.target.closest('[data-ndkpi]');
   if (nkp) { const v = nkp.dataset.ndkpi;
     if (v === 'confirmar') { F.ndVista = 'fichas'; F.ndSit = 'A confirmar'; } else { F.ndVista = 'fila'; F.ndRec = v; F.ndSt = 'Pendente'; F.ndPredio = ''; }
