@@ -38,7 +38,7 @@ from urllib3.util.retry import Retry
 
 from rms_regras import TIPOS, janelas, linha_calendario, linha_reserva, lotes
 
-VERSAO = "rms v0.1 (coleta: calendário 365 dias + reservas com valores)"
+VERSAO = "rms v0.2 (estoque por unidade nos grupos de preço e de clone)"
 
 TZ = timezone(timedelta(hours=-3))          # America/Sao_Paulo
 HORIZONTE = 365                             # dias de calendário à frente
@@ -150,7 +150,15 @@ def etapa_calendario(c: Cliente, dia: date) -> dict:
             linhas = []
             for de, ate in fatias:
                 dias = c.stays_get(f"/calendar/listing/{lid}",
-                                   {"from": de, "to": ate, "includeBlockedCount": "true"})
+                                   {"from": de, "to": ate, "includeBlockedCount": "true",
+                                    # Anúncio mestre de grupo (ex.: "Brera 25 -- Units: 3")
+                                    # devolve por padrão o estoque do grupo INTEIRO. Como
+                                    # as outras unidades do grupo também são coletadas,
+                                    # isso contaria cada uma duas vezes. Com estes dois
+                                    # parâmetros cada anúncio responde só pela própria
+                                    # unidade; o total do grupo é a soma, feita no banco.
+                                    "ignorePriceGroupUnits": "true",
+                                    "ignoreCloneGroupUnits": "true"})
                 linhas += [l for l in (linha_calendario(lid, d) for d in dias) if l]
             for pedaco in lotes(linhas, LOTE_CALENDARIO):
                 r = c.rpc("rm_gravar_calendario",
