@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Preços Innvista</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{
+  --ground:#F4F7F9;--surface:#FFFFFF;--surface-2:#EDF2F5;--surface-3:#E3EAEF;
+  --ink:#131C25;--ink-2:#3B4B59;--muted:#6A7C8B;--line:#DBE3E9;--line-2:#C2CDD6;
+  --accent:#0E7C7B;--accent-soft:#DFF0EF;--accent-ink:#0A5F5E;
+  --crit:#A32218;--crit-soft:#FAE6E4;--crit-line:#E8B5B0;
+  --warn:#8A5200;--warn-soft:#FAF0DB;--warn-line:#E6CB94;
+  --good:#1B6340;--good-soft:#E0F0E8;--good-line:#A8D4BE;
+  --viol:#5B3A9E;--viol-soft:#EEE8FA;--viol-line:#C9B8EE;
+  --shadow:0 1px 2px rgba(19,28,37,.06),0 4px 12px rgba(19,28,37,.05);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --ground:#0D1319;--surface:#141C24;--surface-2:#1B242D;--surface-3:#232E38;
+  --ink:#E6ECF2;--ink-2:#B4C1CC;--muted:#8496A4;--line:#25313B;--line-2:#35434F;
+  --accent:#3FB3AF;--accent-soft:#11302F;--accent-ink:#5FC9C5;
+  --crit:#F08B80;--crit-soft:#331816;--crit-line:#5A2A25;
+  --warn:#E0AC5C;--warn-soft:#2D2211;--warn-line:#513E1C;
+  --good:#6FC79A;--good-soft:#13281E;--good-line:#254A36;
+  --viol:#B49BEE;--viol-soft:#211936;--viol-line:#3B2E5C;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 14px rgba(0,0,0,.25);
+}}
+:root[data-theme="dark"]{
+  --ground:#0D1319;--surface:#141C24;--surface-2:#1B242D;--surface-3:#232E38;
+  --ink:#E6ECF2;--ink-2:#B4C1CC;--muted:#8496A4;--line:#25313B;--line-2:#35434F;
+  --accent:#3FB3AF;--accent-soft:#11302F;--accent-ink:#5FC9C5;
+  --crit:#F08B80;--crit-soft:#331816;--crit-line:#5A2A25;
+  --warn:#E0AC5C;--warn-soft:#2D2211;--warn-line:#513E1C;
+  --good:#6FC79A;--good-soft:#13281E;--good-line:#254A36;
+  --viol:#B49BEE;--viol-soft:#211936;--viol-line:#3B2E5C;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 14px rgba(0,0,0,.25);
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--ground);color:var(--ink);
+  font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+button,select,input,textarea{font:inherit;color:inherit}
+select,input,textarea{background:var(--surface);color:var(--ink);border:1px solid var(--line-2);border-radius:7px;padding:4px 7px}
+input[type=checkbox]{padding:0;accent-color:var(--accent)}
+a{color:var(--accent-ink)}
+a.btn{color:var(--ink);text-decoration:none}
+td select{font-size:13px;max-width:190px}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 22px 60px}
+.top{position:sticky;top:0;z-index:20;background:var(--surface);border-bottom:1px solid var(--line);box-shadow:var(--shadow)}
+.top-in{max-width:1240px;margin:0 auto;padding:14px 22px 0;display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px}
+.brand{display:flex;align-items:baseline;gap:11px;margin-right:auto}
+.brand h1{font-family:"Archivo",sans-serif;font-weight:700;font-size:19px;letter-spacing:-.015em;margin:0}
+.brand .sub{font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.11em;text-transform:uppercase;color:var(--muted)}
+.quem{font-size:12.5px;color:var(--muted)}
+.tabbar{display:flex;gap:4px;overflow-x:auto;max-width:1240px;margin:10px auto 0;padding:0 22px}
+.tabbar button{background:none;border:0;border-bottom:2px solid transparent;padding:9px 12px;font-size:14px;color:var(--ink-2);white-space:nowrap}
+.tabbar button[aria-selected="true"]{border-bottom-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.tabbar .n{font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--muted);margin-left:6px}
+.btn{background:var(--surface);border:1px solid var(--line-2);border-radius:7px;padding:7px 12px;font-size:13.5px}
+.btn:hover{border-color:var(--accent)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn:disabled{opacity:.55;cursor:default}
+.kpis{padding:20px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:14px 16px;box-shadow:var(--shadow);text-align:left}
+button.kpi:hover{border-color:var(--accent)}
+.kpi .v{font-family:"Archivo",sans-serif;font-weight:700;font-size:29px;line-height:1;font-variant-numeric:tabular-nums}
+.kpi .k{font-size:12.5px;color:var(--muted);margin-top:7px;line-height:1.35}
+h2{font-family:"Archivo",sans-serif;font-size:16px;margin:26px 0 10px}
+.cx{background:var(--surface);border:1px solid var(--line);border-radius:9px;box-shadow:var(--shadow);padding:14px 16px;margin-top:12px}
+.filtros{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 10px;align-items:center}
+.filtros select,.filtros input,.campo select,.campo input,.campo textarea{background:var(--surface);border:1px solid var(--line-2);border-radius:7px;padding:6px 9px;font-size:13.5px}
+.filtros .cont{margin-left:auto;font-size:12.5px;color:var(--muted)}
+.tw{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:9px;box-shadow:var(--shadow)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:500;white-space:nowrap;background:var(--surface-2);position:sticky;top:0}
+th[data-ord]{cursor:pointer}
+tbody tr:last-child td{border-bottom:0}
+tr.lk{cursor:pointer}
+tr.lk:hover td{background:var(--surface-2)}
+.num{font-variant-numeric:tabular-nums;text-align:right}
+.pl{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 7px;border-radius:5px;border:1px solid var(--line-2);white-space:nowrap}
+.pl.P0{background:var(--crit-soft);color:var(--crit);border-color:var(--crit-line)}
+.pl.P1{background:var(--warn-soft);color:var(--warn);border-color:var(--warn-line)}
+.pl.P2{background:var(--viol-soft);color:var(--viol);border-color:var(--viol-line)}
+.pl.ok{background:var(--good-soft);color:var(--good);border-color:var(--good-line)}
+.crit{color:var(--crit)}.warn{color:var(--warn)}.good{color:var(--good)}.mut{color:var(--muted)}
+.peq{font-size:12.5px;color:var(--muted)}
+.tela{min-height:100vh;display:grid;place-items:center;padding:22px}
+.cartao{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:26px;width:min(380px,100%)}
+.cartao h1{font-family:"Archivo",sans-serif;font-size:20px;margin:0 0 4px}
+.cartao label{display:block;font-size:12.5px;color:var(--muted);margin:12px 0 4px}
+.cartao input{width:100%;background:var(--surface);border:1px solid var(--line-2);border-radius:7px;padding:8px 10px}
+.cartao .btn{width:100%;margin-top:14px;padding:9px}
+.erro{background:var(--crit-soft);color:var(--crit);border:1px solid var(--crit-line);border-radius:7px;padding:8px 10px;font-size:13px;margin-top:12px}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);padding:0;width:min(980px,96vw);max-height:92vh}
+dialog::backdrop{background:rgba(10,16,22,.55)}
+.dh{position:sticky;top:0;background:var(--surface);border-bottom:1px solid var(--line);padding:14px 18px;display:flex;gap:12px;align-items:center;z-index:2}
+.dh h3{font-family:"Archivo",sans-serif;font-size:18px;margin:0;margin-right:auto}
+.db{padding:4px 18px 22px}
+.campo{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--muted)}
+.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px 14px}
+.checks{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13.5px;color:var(--ink)}
+.linha{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:13.5px;align-items:flex-start}
+.linha:first-child{border-top:0}
+.linha .d{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--muted);white-space:nowrap;min-width:92px}
+.txt{white-space:pre-wrap;font-size:13.5px;background:var(--surface-2);border-radius:7px;padding:10px 12px;margin:6px 0 0}
+.aviso{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--surface);padding:10px 16px;border-radius:8px;font-size:13.5px;z-index:99;max-width:92vw}
+.etapa{display:flex;gap:9px;align-items:flex-start;padding:5px 0;font-size:13.5px}
+.etapa input{margin-top:4px}
+@media (max-width:640px){.wrap{padding:0 12px 50px}.top-in,.tabbar{padding-left:12px;padding-right:12px}th,td{padding:7px 8px}}
+</style>
+<style>
+/* ---- só do painel de preços ---- */
+.faixa{position:relative;height:22px;min-width:190px}
+.faixa .tr{position:absolute;left:0;right:0;top:10px;height:2px;background:var(--line-2);border-radius:2px}
+.faixa .pub{position:absolute;top:7px;height:8px;background:var(--accent);opacity:.45;border-radius:4px;min-width:3px}
+.faixa .med{position:absolute;top:5px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--accent);border:2px solid var(--surface)}
+.faixa .lim{position:absolute;top:2px;width:2px;height:18px;background:var(--ink-2)}
+.faixa .lim.b{background:var(--muted);height:10px;top:6px}
+.faixa.fora .pub,.faixa.fora .med{background:var(--crit)}
+.leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--muted);margin:10px 0 0;align-items:center}
+.leg i{display:inline-block;vertical-align:middle;margin-right:5px}
+.leg .l1{width:2px;height:14px;background:var(--ink-2)}
+.leg .l2{width:2px;height:9px;background:var(--muted)}
+.leg .l3{width:22px;height:8px;border-radius:4px;background:var(--accent);opacity:.45}
+.leg .l4{width:10px;height:10px;border-radius:50%;background:var(--accent)}
+.banner{background:var(--warn-soft);color:var(--warn);border:1px solid var(--warn-line);border-radius:9px;padding:10px 14px;margin-top:18px;font-size:13.5px}
+.banner.ok{background:var(--good-soft);color:var(--good);border-color:var(--good-line)}
+.edit{display:grid;grid-template-columns:repeat(3,minmax(110px,150px)) 1fr;gap:10px 14px;align-items:end;margin-top:14px}
+.edit input{width:100%;font-variant-numeric:tabular-nums}
+.edit .obs{grid-column:1/-1}
+.mes{margin-top:20px}
+.mes h4{font-family:"Archivo",sans-serif;font-size:14px;margin:0 0 6px}
+.mes h4::first-letter{text-transform:uppercase}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.cal .sem{font-size:11px;color:var(--muted);text-align:center;padding:2px 0}
+.dia{border:1px solid var(--line);border-radius:6px;padding:4px 6px;min-height:58px;background:var(--surface);font-size:12px;line-height:1.3}
+.dia .n{color:var(--muted);font-size:11px}
+.dia .p{font-weight:600;font-size:13.5px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.dia .s{font-size:10.5px;color:var(--muted)}
+.dia.off{background:var(--surface-2)}
+.dia.off .p{color:var(--muted);font-weight:500}
+.dia.baixo{border-color:var(--crit-line);background:var(--crit-soft)}
+.dia.piso{border-color:var(--warn-line);background:var(--warn-soft)}
+.dia.alto{border-color:var(--viol-line);background:var(--viol-soft)}
+.dia.vazio{border:0;background:none}
+.tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:14px}
+.tot div{background:var(--surface-2);border-radius:8px;padding:9px 12px}
+.tot b{display:block;font-family:"Archivo",sans-serif;font-size:19px;font-variant-numeric:tabular-nums}
+.tot span{font-size:12px;color:var(--muted)}
+td.nome b{font-weight:600}
+td.num,th.num{white-space:nowrap}
+td.nome{white-space:nowrap}
+@media (max-width:640px){.edit{grid-template-columns:1fr 1fr}.dia{min-height:50px;padding:3px 4px}.dia .p{font-size:12px}}
+</style>
+</head>
+<body>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
+// Mesmo projeto e mesma chave publicável da recepção e da auditoria. Quem
+// protege os dados é o banco: as funções rm_painel_* só respondem à conta
+// master (aud_is_master), não esta página.
+const CONFIG = {
+  SUPABASE_URL:  'https://fvduinlletfotoolyzgr.supabase.co',
+  SUPABASE_ANON: 'sb_publishable_ZWkTc16YgsU0CfJAphPIeQ_wPHtA7Af'
+};
+</script>
+
+<div id="login" class="tela" hidden>
+  <div class="cartao">
+    <h1>Preços Innvista</h1>
+    <div class="peq">Acesso restrito à conta master.</div>
+    <div id="loginErro" class="erro" hidden></div>
+    <button id="entrarGoogle" class="btn" type="button">Entrar com Google</button>
+    <form id="formSenha">
+      <label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required>
+      <label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" required>
+      <button class="btn pri" type="submit">Entrar</button>
+    </form>
+  </div>
+</div>
+
+<div id="semAcesso" class="tela" hidden>
+  <div class="cartao">
+    <h1>Sem acesso</h1>
+    <p>Este painel é só da conta master. Você entrou como <b id="semAcessoQuem"></b>.</p>
+    <a class="btn" href="./" style="display:block;text-align:center;text-decoration:none">Ir para a recepção</a>
+    <button id="sair2" class="btn" type="button">Sair</button>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <header class="top">
+    <div class="top-in" style="padding-bottom:14px">
+      <div class="brand"><h1>Preços</h1><span class="sub">Innvista · master</span></div>
+      <span class="quem" id="quem"></span>
+      <a class="btn" href="auditoria.html">Auditoria</a>
+      <button id="recarregar" class="btn" type="button">Atualizar</button>
+      <button id="sair" class="btn" type="button">Sair</button>
+    </div>
+  </header>
+  <main class="wrap" id="main"></main>
+</div>
+
+<dialog id="ficha"><div class="dh"><h3 id="fichaTitulo"></h3><button class="btn" type="button" id="fichaFechar">Fechar</button></div><div class="db" id="fichaCorpo"></div></dialog>
+
+<script>
+if (typeof supabase === 'undefined') {
+  document.body.innerHTML = '<div class="tela"><div class="cartao"><h1>Não foi possível abrir</h1><p>A biblioteca do Supabase não carregou. Confira a internet ou um bloqueador de anúncios e recarregue a página.</p></div></div>';
+  throw new Error('supabase-js não carregou');
+}
+const sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON, {
+  auth: { detectSessionInUrl: true, persistSession: true, autoRefreshToken: true }
+});
+const VERSAO = 'precos v0.1';
+console.log('[precos] ' + VERSAO);
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const moeda = v => v == null ? '—' : 'R$ ' + Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 0 });
+const dataBR = v => { const t = String(v || ''); return /^\d{4}-\d{2}-\d{2}/.test(t) ? t.slice(8, 10) + '/' + t.slice(5, 7) + '/' + t.slice(0, 4) : t; };
+function avisar(msg) { const el = document.createElement('div'); el.className = 'aviso'; el.textContent = msg; ($('ficha').open ? $('ficha') : document.body).appendChild(el); setTimeout(() => el.remove(), 6000); }
+
+let usuario = null;
+let R = { imoveis: [] };
+const F = { predio: '', sit: '', busca: '', dias: 30, ord: 'nome', dir: 1 };
+
+/* ---------------- autenticação (igual à auditoria) ---------------- */
+function mostrar(qual) { for (const id of ['login', 'semAcesso', 'app']) $(id).hidden = id !== qual; }
+function erroLogin(m) { const e = $('loginErro'); e.textContent = m; e.hidden = false; }
+$('entrarGoogle').addEventListener('click', async () => {
+  const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.href.split('#')[0] } });
+  if (error) erroLogin(error.message);
+});
+$('formSenha').addEventListener('submit', async e => {
+  e.preventDefault();
+  const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('senha').value });
+  if (error) erroLogin('Não foi possível entrar. Confira e-mail e senha.');
+});
+async function sair() { await sb.auth.signOut(); location.reload(); }
+$('sair').addEventListener('click', sair); $('sair2').addEventListener('click', sair);
+
+let abrindo = false;
+async function aoMudarSessao(sessao) {
+  if (!sessao) { usuario = null; R = { imoveis: [] }; $('main').innerHTML = ''; mostrar('login'); return; }
+  if (abrindo || (usuario && usuario.id === sessao.user.id)) return;
+  abrindo = true;
+  try {
+    usuario = sessao.user;
+    const { data, error } = await sb.rpc('aud_is_master');
+    if (error) { usuario = null; mostrar('login'); erroLogin('Não foi possível verificar o acesso (' + error.message + '). Recarregue a página para tentar de novo.'); return; }
+    if (data !== true) { $('semAcessoQuem').textContent = usuario.email || ''; mostrar('semAcesso'); return; }
+    $('quem').textContent = usuario.email || '';
+    mostrar('app');
+    await carregar();
+  } finally { abrindo = false; }
+}
+sb.auth.onAuthStateChange((ev, sessao) => { setTimeout(() => aoMudarSessao(sessao), 0); });
+sb.auth.getSession().then(({ data }) => aoMudarSessao(data.session));
+
+/* ---------------- dados ---------------- */
+async function carregar() {
+  $('main').innerHTML = '<p class="peq" style="margin-top:24px">Carregando…</p>';
+  const { data, error } = await sb.rpc('rm_painel_resumo', { p_dias: F.dias });
+  if (error) { $('main').innerHTML = '<div class="erro" style="margin-top:24px">Não foi possível carregar os preços: ' + esc(error.message) + '</div>'; return; }
+  R = data || { imoveis: [] };
+  for (const i of R.imoveis) i.sit = situacao(i);
+  desenhar();
+}
+$('recarregar').addEventListener('click', carregar);
+
+/* Situação de um apartamento: o que está publicado contra o mín/base/máx. */
+const SIT = {
+  baixo: ['P0', 'Abaixo do mínimo'], alto: ['P2', 'Acima do máximo'], piso: ['P1', 'No mínimo'],
+  ok: ['ok', 'Dentro da faixa'], semparam: ['', 'Sem mín/base/máx'], semcal: ['', 'Sem calendário']
+};
+function situacao(i) {
+  if (i.pub_min == null) return 'semcal';
+  if (i.min == null) return 'semparam';
+  if (Number(i.pub_min) < Number(i.min)) return 'baixo';
+  if (Number(i.pub_max) > Number(i.max)) return 'alto';
+  if (Number(i.pub_med) <= Number(i.min) * 1.02) return 'piso';
+  return 'ok';
+}
+const pl = s => `<span class="pl ${SIT[s][0]}">${SIT[s][1]}</span>`;
+
+/* Faixa visual: traços = mínimo e base; barra = do menor ao maior preço
+   publicado; ponto = média publicada. A escala é própria de cada linha. */
+function faixa(i) {
+  if (i.min == null || i.pub_min == null) return '';
+  const lo = Math.min(i.min, i.pub_min) * 0.94, hi = Math.max(i.base, i.pub_max) * 1.08;
+  const x = v => Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100)).toFixed(1);
+  const fora = i.sit === 'baixo' || i.sit === 'alto';
+  const dica = `Publicado: ${moeda(i.pub_min)} a ${moeda(i.pub_max)}, média ${moeda(i.pub_med)} · Mínimo ${moeda(i.min)}, base ${moeda(i.base)}, máximo ${moeda(i.max)}`;
+  return `<div class="faixa${fora ? ' fora' : ''}" title="${esc(dica)}" role="img" aria-label="${esc(dica)}"><div class="tr"></div>
+    <div class="pub" style="left:${x(i.pub_min)}%;width:${(x(i.pub_max) - x(i.pub_min)).toFixed(1)}%"></div>
+    <div class="lim" style="left:${x(i.min)}%"></div><div class="lim b" style="left:${x(i.base)}%"></div>
+    <div class="med" style="left:${x(i.pub_med)}%"></div></div>`;
+}
+
+function filtrados() {
+  const b = F.busca.trim().toLowerCase();
+  const l = R.imoveis.filter(i => (!F.predio || i.predio === F.predio) && (!F.sit || i.sit === F.sit) && (!b || i.nome.toLowerCase().includes(b)));
+  const k = F.ord, num = k !== 'nome' && k !== 'predio' && k !== 'sit';
+  return l.sort((a, c) => {
+    const va = k === 'indisp' ? indisp(a) : a[k], vc = k === 'indisp' ? indisp(c) : c[k];
+    if (va == null && vc == null) return a.nome.localeCompare(c.nome, 'pt-BR', { numeric: true });
+    if (va == null) return 1; if (vc == null) return -1;
+    return (num ? va - vc : String(va).localeCompare(String(vc), 'pt-BR', { numeric: true })) * F.dir || a.nome.localeCompare(c.nome, 'pt-BR', { numeric: true });
+  });
+}
+const indisp = i => i.dias ? Math.round((1 - i.dias_livres / i.dias) * 100) : null;
+
+function desenhar() {
+  const t = R.imoveis, n = s => t.filter(i => i.sit === s).length;
+  const comMed = t.filter(i => i.pub_med != null);
+  const media = comMed.length ? comMed.reduce((s, i) => s + Number(i.pub_med), 0) / comMed.length : null;
+  const predios = [...new Set(t.map(i => i.predio))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const aviso = R.fonte === 'coleta'
+    ? `<div class="banner ok">Calendário da coleta diária de ${dataBR(R.referencia)}. Período: ${dataBR(R.de)} a ${dataBR(R.ate)}.</div>`
+    : `<div class="banner"><b>Preços publicados desatualizados.</b> A coleta diária ainda não rodou; o que aparece em "Publicado" é o retrato de ${dataBR(R.referencia)}, só para as datas de ${dataBR(R.de)} a ${dataBR(R.ate)} que ele cobre.</div>`;
+  const th = (k, r, c) => `<th data-ord="${k}"${c ? ' class="num"' : ''}>${r}${F.ord === k ? (F.dir > 0 ? ' ↑' : ' ↓') : ''}</th>`;
+  const lista = filtrados();
+  $('main').innerHTML = `${aviso}
+  <div class="kpis">
+    <div class="kpi"><div class="v">${t.length}</div><div class="k">apartamentos ativos</div></div>
+    <button class="kpi" data-sit="semparam"><div class="v">${t.filter(i => i.min != null).length}</div><div class="k">com mín/base/máx definidos (${n('semparam')} sem)</div></button>
+    <button class="kpi" data-sit="baixo"><div class="v${n('baixo') ? ' crit' : ''}">${n('baixo')}</div><div class="k">com preço publicado abaixo do mínimo</div></button>
+    <button class="kpi" data-sit="piso"><div class="v${n('piso') ? ' warn' : ''}">${n('piso')}</div><div class="k">publicados no mínimo</div></button>
+    <div class="kpi"><div class="v">${moeda(media)}</div><div class="k">diária média publicada no período</div></div>
+  </div>
+  <div class="filtros">
+    <input id="fBusca" type="search" placeholder="Buscar apartamento" value="${esc(F.busca)}">
+    <select id="fPredio"><option value="">Todos os prédios</option>${predios.map(p => `<option${p === F.predio ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select>
+    <select id="fSit"><option value="">Todas as situações</option>${Object.keys(SIT).map(s => `<option value="${s}"${s === F.sit ? ' selected' : ''}>${SIT[s][1]}</option>`).join('')}</select>
+    <select id="fDias">${[14, 30, 60, 90].map(d => `<option value="${d}"${d === F.dias ? ' selected' : ''}>Próximos ${d} dias</option>`).join('')}</select>
+    <span class="cont">${lista.length} de ${t.length}</span>
+  </div>
+  <div class="tw"><table>
+    <thead><tr>${th('nome', 'Apartamento')}${th('min', 'Mínimo', 1)}${th('base', 'Base', 1)}${th('max', 'Máximo', 1)}<th>Publicado × faixa</th>${th('pub_min', 'Menor', 1)}${th('pub_med', 'Média', 1)}${th('pub_max', 'Maior', 1)}${th('min_stay', 'Estadia mín.', 1)}${th('indisp', 'Indisponível', 1)}${th('sit', 'Situação')}</tr></thead>
+    <tbody>${lista.map(i => `<tr class="lk" data-id="${esc(i.id)}">
+      <td class="nome"><b>${esc(i.nome)}</b>${i.mestre_id && i.mestre_id !== i.id ? `<div class="peq">usa o preço de ${esc(i.mestre_nome || 'grupo')}</div>` : i.mestre_id ? '<div class="peq">mestre do grupo</div>' : ''}</td>
+      <td class="num">${moeda(i.min)}</td><td class="num">${moeda(i.base)}</td><td class="num">${moeda(i.max)}</td>
+      <td>${faixa(i)}</td>
+      <td class="num">${moeda(i.pub_min)}</td><td class="num">${moeda(i.pub_med)}</td><td class="num">${moeda(i.pub_max)}</td>
+      <td class="num">${i.min_stay == null ? '—' : i.min_stay + (i.min_stay == 1 ? ' noite' : ' noites')}</td>
+      <td class="num">${indisp(i) == null ? '—' : indisp(i) + '%'}</td>
+      <td>${pl(i.sit)}</td></tr>`).join('') || '<tr><td colspan="11" class="mut">Nenhum apartamento com esses filtros.</td></tr>'}</tbody>
+  </table></div>
+  <div class="leg"><span><i class="l1"></i>mínimo</span><span><i class="l2"></i>base</span><span><i class="l3"></i>do menor ao maior preço publicado</span><span><i class="l4"></i>média publicada</span><span>· "Indisponível" soma reservas e bloqueios · clique em um apartamento para ver o calendário e editar</span></div>`;
+
+  $('fBusca').addEventListener('input', e => { F.busca = e.target.value; const p = e.target.selectionStart; desenhar(); const el = $('fBusca'); el.focus(); el.setSelectionRange(p, p); });
+  $('fPredio').addEventListener('change', e => { F.predio = e.target.value; desenhar(); });
+  $('fSit').addEventListener('change', e => { F.sit = e.target.value; desenhar(); });
+  $('fDias').addEventListener('change', e => { F.dias = Number(e.target.value); carregar(); });
+}
+$('main').addEventListener('click', e => {
+  const k = e.target.closest('[data-sit]'); if (k) { F.sit = F.sit === k.dataset.sit ? '' : k.dataset.sit; desenhar(); return; }
+  const o = e.target.closest('th[data-ord]'); if (o) { if (F.ord === o.dataset.ord) F.dir = -F.dir; else { F.ord = o.dataset.ord; F.dir = 1; } desenhar(); return; }
+  const r = e.target.closest('tr[data-id]'); if (r) abrir(r.dataset.id);
+});
+
+/* ---------------- ficha do apartamento ---------------- */
+$('fichaFechar').addEventListener('click', () => $('ficha').close());
+async function abrir(id) {
+  const i = R.imoveis.find(x => x.id === id); if (!i) return;
+  $('fichaTitulo').textContent = i.nome;
+  $('fichaCorpo').innerHTML = '<p class="peq">Carregando calendário…</p>';
+  $('ficha').showModal();
+  const { data, error } = await sb.rpc('rm_painel_calendario', { p_listing: id, p_dias: 90 });
+  if (error) { $('fichaCorpo').innerHTML = '<div class="erro">' + esc(error.message) + '</div>'; return; }
+  desenharFicha(i, data || []);
+}
+function classeDia(d, i) {
+  if (!(d.avail > 0)) return 'off';
+  if (d.preco == null || i.min == null) return '';
+  if (Number(d.preco) < Number(i.min)) return 'baixo';
+  if (Number(d.preco) > Number(i.max)) return 'alto';
+  if (Number(d.preco) <= Number(i.min) * 1.02) return 'piso';
+  return '';
+}
+const ROTULO = { off: 'indisponível', baixo: 'abaixo do mínimo', piso: 'no mínimo', alto: 'acima do máximo', '': '' };
+function desenharFicha(i, dias) {
+  const grupo = i.mestre_id && i.mestre_id !== i.id;
+  const livres = dias.filter(d => d.avail > 0 && d.preco != null), pr = livres.map(d => Number(d.preco));
+  const meses = {};
+  for (const d of dias) (meses[d.d.slice(0, 7)] = meses[d.d.slice(0, 7)] || []).push(d);
+  const cal = Object.keys(meses).sort().map(m => {
+    const lista = meses[m], ini = new Date(lista[0].d + 'T12:00:00');
+    const vazios = Array.from({ length: ini.getDay() }, () => '<div class="dia vazio"></div>').join('');
+    return `<div class="mes"><h4>${ini.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</h4><div class="cal">
+      ${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map(s => `<div class="sem">${s}</div>`).join('')}${vazios}
+      ${lista.map(d => { const c = classeDia(d, i);
+        const faixas = Object.entries(d.precos || {}).sort((a, b) => a[0] - b[0]).map(([k, v]) => `${k}+ noites: ${moeda(v)}`).join(' · ');
+        return `<div class="dia ${c}" title="${esc(dataBR(d.d) + (ROTULO[c] ? ' — ' + ROTULO[c] : '') + (faixas ? ' — ' + faixas : ''))}">
+          <div class="n">${Number(d.d.slice(8, 10))}</div><div class="p">${d.preco == null ? '—' : moeda(d.preco)}</div>
+          <div class="s">${c === 'off' ? 'indisponível' : (d.min_stay ? 'mín. ' + d.min_stay + (d.min_stay == 1 ? ' noite' : ' noites') : '') + (c ? ' · ' + ROTULO[c] : '')}</div></div>`; }).join('')}
+    </div></div>`;
+  }).join('');
+  $('fichaCorpo').innerHTML = `
+    <form class="edit" id="formParam">
+      <label class="campo">Mínimo (R$)<input name="min" type="number" min="1" step="1" required value="${i.min ?? ''}"></label>
+      <label class="campo">Base (R$)<input name="base" type="number" min="1" step="1" required value="${i.base ?? ''}"></label>
+      <label class="campo">Máximo (R$)<input name="max" type="number" min="1" step="1" required value="${i.max ?? ''}"></label>
+      <button class="btn pri" type="submit">Salvar</button>
+      <label class="campo obs">Motivo da mudança (opcional; fica registrado)<input name="obs" type="text" maxlength="300"></label>
+    </form>
+    <div class="peq" style="margin-top:8px">${grupo ? `Este apartamento usa o preço de <b>${esc(i.mestre_nome || 'grupo')}</b>: salvar aqui muda o grupo inteiro. ` : ''}${i.origem === 'pricelabs' ? 'Valores copiados do PriceLabs na carga inicial. ' : i.atualizado_em ? 'Alterado no painel em ' + dataBR(String(i.atualizado_em).slice(0, 10)) + '. ' : ''}Salvar grava só os parâmetros do RMS próprio; não altera preço na Stays nem no PriceLabs.</div>
+    <div class="tot">
+      <div><b>${dias.length ? livres.length + ' de ' + dias.length : '—'}</b><span>dias abertos para venda</span></div>
+      <div><b>${pr.length ? moeda(Math.min(...pr)) : '—'}</b><span>menor preço nos dias abertos</span></div>
+      <div><b>${pr.length ? moeda(pr.reduce((a, b) => a + b, 0) / pr.length) : '—'}</b><span>média nos dias abertos</span></div>
+      <div><b>${pr.length ? moeda(Math.max(...pr)) : '—'}</b><span>maior preço nos dias abertos</span></div>
+    </div>
+    ${dias.length ? cal : '<p class="peq" style="margin-top:18px">Sem calendário para este apartamento no período.</p>'}
+    <div class="leg"><span>Cada dia mostra a diária da menor estadia permitida.</span><span class="pl P0">abaixo do mínimo</span><span class="pl P1">no mínimo</span><span class="pl P2">acima do máximo</span><span>cinza = indisponível (reserva ou bloqueio)</span><span>· passe o mouse para ver as faixas de estadia</span></div>`;
+  $('formParam').addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = new FormData(e.target), b = e.target.querySelector('button'); b.disabled = true;
+    const { error } = await sb.rpc('rm_painel_salvar', { p_listing: i.id, p_min: Number(f.get('min')), p_base: Number(f.get('base')), p_max: Number(f.get('max')), p_obs: f.get('obs') || null });
+    b.disabled = false;
+    if (error) { avisar(error.message); return; }
+    avisar('Mínimo, base e máximo salvos.');
+    await carregar();
+    const novo = R.imoveis.find(x => x.id === i.id); if (novo) desenharFicha(novo, dias);
+  });
+}
+</script>
+</body>
+</html>

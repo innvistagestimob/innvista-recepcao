@@ -1,0 +1,61 @@
+# RMS: coleta diária Stays → Supabase (schema rm)
+#
+# Todo dia às 06:00 de São Paulo. Guarda o calendário publicado (preço,
+# estadia mínima, disponibilidade) dos próximos 365 dias e as reservas com
+# valores. É o histórico que a Stays não guarda.
+#
+# Só lê a Stays. Não altera tarifa, calendário nem reserva, e não mexe em
+# nada da recepção.
+
+name: rms
+
+on:
+  schedule:
+    # O cron do GitHub é em UTC. São Paulo é UTC-3 o ano inteiro,
+    # então 06:00 aqui = 09:00 em UTC.
+    - cron: '0 9 * * *'
+  workflow_dispatch:            # botão "Run workflow"
+    inputs:
+      historico:
+        description: 'Carga das reservas antigas: data inicial (AAAA-MM-DD). Vazio = coleta normal do dia.'
+        type: string
+        default: ''
+
+concurrency:
+  group: rms-coleta
+  cancel-in-progress: false
+
+jobs:
+  coleta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Testar as regras
+        run: python tests/test_rms.py
+
+      - name: Coletar
+        env:
+          STAYS_DOMAIN:         ${{ secrets.STAYS_DOMAIN }}
+          STAYS_CLIENT_ID:      ${{ secrets.STAYS_CLIENT_ID }}
+          STAYS_CLIENT_SECRET:  ${{ secrets.STAYS_CLIENT_SECRET }}
+          SUPABASE_URL:         ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          # Por variável, e não direto no comando, para que um texto estranho
+          # no campo não vire comando de shell.
+          HISTORICO:            ${{ inputs.historico }}
+        run: |
+          if [ -n "$HISTORICO" ]; then
+            python rms_coleta.py --historico "$HISTORICO"
+          else
+            python rms_coleta.py
+          fi
