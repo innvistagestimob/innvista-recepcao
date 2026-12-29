@@ -220,7 +220,7 @@ if (typeof supabase === 'undefined') {
 const sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON, {
   auth: { detectSessionInUrl: true, persistSession: true, autoRefreshToken: true }
 });
-const VERSAO = 'precos v0.1';
+const VERSAO = 'precos v0.2';
 console.log('[precos] ' + VERSAO);
 
 const $ = id => document.getElementById(id);
@@ -341,7 +341,7 @@ function desenhar() {
     <input id="fBusca" type="search" placeholder="Buscar apartamento" value="${esc(F.busca)}">
     <select id="fPredio"><option value="">Todos os prédios</option>${predios.map(p => `<option${p === F.predio ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select>
     <select id="fSit"><option value="">Todas as situações</option>${Object.keys(SIT).map(s => `<option value="${s}"${s === F.sit ? ' selected' : ''}>${SIT[s][1]}</option>`).join('')}</select>
-    <select id="fDias">${[14, 30, 60, 90].map(d => `<option value="${d}"${d === F.dias ? ' selected' : ''}>Próximos ${d} dias</option>`).join('')}</select>
+    <select id="fDias">${[14, 30, 60, 90, 180].map(d => `<option value="${d}"${d === F.dias ? ' selected' : ''}>Próximos ${d} dias</option>`).join('')}</select>
     <span class="cont">${lista.length} de ${t.length}</span>
   </div>
   <div class="tw"><table>
@@ -370,12 +370,13 @@ $('main').addEventListener('click', e => {
 
 /* ---------------- ficha do apartamento ---------------- */
 $('fichaFechar').addEventListener('click', () => $('ficha').close());
+let CAL_DIAS = 180;
 async function abrir(id) {
   const i = R.imoveis.find(x => x.id === id); if (!i) return;
   $('fichaTitulo').textContent = i.nome;
   $('fichaCorpo').innerHTML = '<p class="peq">Carregando calendário…</p>';
-  $('ficha').showModal();
-  const { data, error } = await sb.rpc('rm_painel_calendario', { p_listing: id, p_dias: 90 });
+  if (!$('ficha').open) $('ficha').showModal();
+  const { data, error } = await sb.rpc('rm_painel_calendario', { p_listing: id, p_dias: CAL_DIAS });
   if (error) { $('fichaCorpo').innerHTML = '<div class="erro">' + esc(error.message) + '</div>'; return; }
   desenharFicha(i, data || []);
 }
@@ -420,8 +421,10 @@ function desenharFicha(i, dias) {
       <div><b>${pr.length ? moeda(pr.reduce((a, b) => a + b, 0) / pr.length) : '—'}</b><span>média nos dias abertos</span></div>
       <div><b>${pr.length ? moeda(Math.max(...pr)) : '—'}</b><span>maior preço nos dias abertos</span></div>
     </div>
+    <div class="peq" style="margin-top:18px"><label>Calendário: <select id="fCal">${[[90, '3 meses'], [180, '6 meses'], [270, '9 meses'], [365, '12 meses']].map(([d, t]) => `<option value="${d}"${d === CAL_DIAS ? ' selected' : ''}>próximos ${t}</option>`).join('')}</select></label></div>
     ${dias.length ? cal : '<p class="peq" style="margin-top:18px">Sem calendário para este apartamento no período.</p>'}
     <div class="leg"><span>Cada dia mostra a diária da menor estadia permitida.</span><span class="pl P0">abaixo do mínimo</span><span class="pl P1">no mínimo</span><span class="pl P2">acima do máximo</span><span>cinza = indisponível (reserva ou bloqueio)</span><span>· passe o mouse para ver as faixas de estadia</span></div>`;
+  $('fCal').addEventListener('change', e => { CAL_DIAS = Number(e.target.value); abrir(i.id); });
   $('formParam').addEventListener('submit', async e => {
     e.preventDefault();
     const f = new FormData(e.target), b = e.target.querySelector('button'); b.disabled = true;
